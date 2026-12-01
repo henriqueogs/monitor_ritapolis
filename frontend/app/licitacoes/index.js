@@ -42,6 +42,23 @@ function preservedFilters(filters) {
   };
 }
 
+function hasFiltroAtivo(filters) {
+  return Boolean(filters.q || filters.fonte || filters.status || filters.categoria || filters.fornecedor);
+}
+
+// Os itens vêm de dentro das licitações; deixar claro que é amostra, não o total do ano.
+function descricaoItens(analiseAnual, ano) {
+  const exibidos = analiseAnual?.produtos_recentes?.length || 0;
+  const totalItens = analiseAnual?.produtos?.total || 0;
+  const docs = analiseAnual?.produtos?.documentos_com_produtos || 0;
+  if (!totalItens) return `Itens individuais (produtos e serviços) extraídos das licitações de ${ano}.`;
+  return (
+    `Amostra: ${exibidos} de ${totalItens} itens (produtos e serviços) extraídos de ${docs} ` +
+    `licitações de ${ano}. Não é a lista de licitações acima — cada licitação pode ter vários ` +
+    'itens; abra o processo para ver todos.'
+  );
+}
+
 export default async function LicitacoesPage({ searchParams: searchParamsPromise }) {
   const searchParams = await searchParamsPromise;
   const currentYear = new Date().getFullYear();
@@ -73,18 +90,11 @@ export default async function LicitacoesPage({ searchParams: searchParamsPromise
       <LicitacaoYearNav anos={anos} filters={filters} currentYear={currentYear} />
       <LicitacaoYearSummary row={activeYear} currentYear={currentYear} />
 
-      <SectionBlock
-        title={`O que foi comprado em ${filters.ano}`}
-        description="Itens das licitações com preço e fornecedor, quando a fonte oficial informa."
-      >
-        <LicitacaoProductsTable produtos={analiseAnual.produtos_recentes || []} />
-      </SectionBlock>
-
       <LicitacaoFilters filters={filters} />
 
       <SectionBlock
-        title={`${data.total} licitacoes de ${filters.ano}`}
-        description="Cada linha prioriza processo, modalidade, objeto oficial, data, arquivos e fonte."
+        title={`${data.total} ${data.total === 1 ? 'licitação' : 'licitações'} de ${filters.ano}${hasFiltroAtivo(filters) ? ' (com filtros)' : ''}`}
+        description="Cada processo licitatório aparece uma vez: modalidade, objeto oficial, data, arquivos e fonte."
       >
         <LicitacaoList itens={data.dados} />
         <Pagination
@@ -94,6 +104,13 @@ export default async function LicitacoesPage({ searchParams: searchParamsPromise
           pagina={data.pagina}
           limite={data.limite}
         />
+      </SectionBlock>
+
+      <SectionBlock
+        title={`Itens comprados mais recentes — ${filters.ano}`}
+        description={descricaoItens(analiseAnual, filters.ano)}
+      >
+        <LicitacaoProductsTable produtos={analiseAnual.produtos_recentes || []} />
       </SectionBlock>
     </main>
   );
