@@ -22,4 +22,14 @@ describe('rota /novidades', () => {
   it('"Ver todas" da home leva para /novidades', () => {
     expect(ler('_home/components/UltimasPublicacoesData.js')).toMatch(/href="\/novidades"/);
   });
+
+  it('hero da home tem botão "Últimas publicações" para /novidades', () => {
+    expect(ler('_home/components/HomeHero.js')).toMatch(/href="\/novidades"[^>]*>\s*Últimas publicações/);
+  });
+
+  it('card de últimas publicações vem depois dos cards das áreas', () => {
+    const home = ler('_home/index.js');
+    expect(home.indexOf('<HomeHubsData />')).toBeGreaterThan(-1);
+    expect(home.indexOf('<UltimasPublicacoesData />')).toBeGreaterThan(home.indexOf('<HomeHubsData />'));
+  });
 });
