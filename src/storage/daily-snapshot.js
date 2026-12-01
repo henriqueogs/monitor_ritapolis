@@ -131,8 +131,11 @@ function retainEntries(entries, now = new Date()) {
     .sort((a, b) => Date.parse(b.confirmedAt) - Date.parse(a.confirmedAt));
 }
 // O workflow r2-usage-guard é horário, mas o cron do GitHub atrasa: medido 5 a 12 h entre execuções
-// (23/11/2026). Com 8 h o backup das 03h e todo o pipeline paravam por "guard_stale" quase todo dia.
-const MAX_IDADE_RELATORIO_GUARD_MS = 14 * 3600000;
+// (23/11/2026) e até 15 h em 01/12/2026, quando o pipeline parou por "guard_stale". Com a atualização
+// pela VM (deploy/systemd/r2-guard-refresh.timer) o relatório costuma ter menos de 1 h; os 36 h só
+// cobrem uma falha dessa atualização. O consumo do R2 é de dezenas de operações por dia contra um
+// teto de 900 mil, então um relatório de ontem ainda protege.
+const MAX_IDADE_RELATORIO_GUARD_MS = 36 * 3600000;
 function guardReport(env = process.env, now = new Date()) {
   const filename = env.R2_GUARD_REPORT_PATH;
   if (!filename) {

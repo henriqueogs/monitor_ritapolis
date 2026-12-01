@@ -1,0 +1,16 @@
+# Atualiza data/r2-guard.json a partir da VM (Cloudflare Analytics), sem depender do cron do
+# GitHub (r2-usage-guard.yml), que chegou a atrasar 15 h e pausou o pipeline em 01/12/2026.
+# Instalação: ver "Guard do R2 pela VM" em docs/DEPLOY.md.
+[Unit]
+Description=Atualiza o relatorio do guard do R2 (Monitor Ritapolis)
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/monitor-ritapolis
+# CLOUDFLARE_API_TOKEN (Account Analytics: Read), CLOUDFLARE_ACCOUNT_ID, R2_BUCKET e os limites
+# vêm do .env. Mesma validação do receptor do GitHub (idade <= 1 h, só campos esperados).
+EnvironmentFile=/opt/monitor-ritapolis/.env
+ExecStart=/bin/bash -o pipefail -c '/usr/bin/node scripts/check-r2-usage.js | /usr/bin/node scripts/receive-r2-guard.js'
+Nice=10
+TimeoutStartSec=120

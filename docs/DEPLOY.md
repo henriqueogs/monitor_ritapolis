@@ -176,6 +176,27 @@ serviço na VM preventivamente via outra chave SSH restrita (só executa
 `/opt/monitor-ritapolis/circuit-breaker-stop.sh` — `systemctl stop`, nada mais).
 Reativar depois é manual: `ssh ubuntu@<IP> "sudo systemctl start monitor-ritapolis"`.
 
+## Guard do R2 pela VM
+
+O relatório `data/r2-guard.json` pausa as escritas do pipeline quando fica velho (`guard_stale`,
+tolerância de 36 h). O workflow `r2-usage-guard.yml` o atualiza por SSH, mas o cron do GitHub
+chegou a atrasar 15 h (01/12/2026). Para não depender dele, a VM também se atualiza (timer
+horário, mesma validação do receptor: idade <= 1 h e só os campos esperados):
+
+```bash
+# 1. Token do Cloudflare com a permissão "Account Analytics: Read" (My Profile > API Tokens).
+#    Acrescente ao .env da VM (CLOUDFLARE_ACCOUNT_ID e R2_BUCKET já estão lá):
+#    CLOUDFLARE_API_TOKEN=...
+# 2. Instale os units (uma vez):
+sudo install -m 644 deploy/systemd/r2-guard-refresh.service deploy/systemd/r2-guard-refresh.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now r2-guard-refresh.timer
+# 3. Teste:
+sudo systemctl start r2-guard-refresh.service && ls -l /opt/monitor-ritapolis/data/r2-guard.json
+```
+
+O workflow continua como segunda fonte. Se a atualização pela VM falhar, o relatório envelhece e o
+pipeline pausa só depois de 36 h (`journalctl -u r2-guard-refresh`).
+
 ## Deploy manual (se o automático falhar)
 
 ```bash
