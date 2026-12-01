@@ -5,6 +5,7 @@ export const homePageContract = {
     '_home/index.js',
     '_home/styles.module.css',
     '_home/components/HomeHubsData.js',
+    '_home/components/UltimasPublicacoesData.js',
     '_home/components/LimitsAndSourcesData.js',
   ],
   expectations: [

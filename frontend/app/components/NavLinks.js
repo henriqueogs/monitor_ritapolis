@@ -9,6 +9,8 @@ import { AREAS, FERRAMENTAS } from '../lib/modulos';
 // com os módulos dela, igual à home e às páginas de área.
 const links = [
   { href: '/', label: 'Início', exact: true },
+  // Atalho transversal: as áreas separam por assunto, mas o cidadão também quer "o que saiu de novo".
+  { href: '/acervo?ordem=publicacao', label: 'Novidades' },
   ...AREAS.map((area) => ({
     href: area.href,
     label: area.titulo,
@@ -16,16 +18,16 @@ const links = [
   })),
   { href: '/na-lupa', label: 'Na Lupa' },
   {
-    href: '/acervo',
+    href: '/temas',
     label: 'Ferramentas',
-    children: FERRAMENTAS.filter((f) => f.href !== '/na-lupa').map((f) => ({ href: f.href, label: f.titulo })),
+    children: FERRAMENTAS.filter((f) => !['/na-lupa', '/acervo'].includes(f.href)).map((f) => ({ href: f.href, label: f.titulo })),
   },
 ];
 
 function isLinkActive(link, pathname) {
   if (link.exact) return pathname === link.href;
   if (link.children?.some((child) => pathname.startsWith(child.href))) return true;
-  return pathname.startsWith(link.href);
+  return pathname.startsWith(link.href.split('?')[0]);
 }
 
 export default function NavLinks() {

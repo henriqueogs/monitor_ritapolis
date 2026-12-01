@@ -283,6 +283,22 @@ describe('listDocumentos', () => {
     ]);
   });
 
+  it('ordem=publicacao ignora o ano cadastral e manda sem data e data futura ao fim', () => {
+    inserirDocumento({ ano: 2030, titulo: 'Ano maior, publicacao antiga', data_publicacao: '2025-12-30' });
+    inserirDocumento({ ano: 2026, titulo: 'Publicacao recente', data_publicacao: '2026-06-30' });
+    inserirDocumento({ ano: 2026, titulo: 'Sem data', data_publicacao: null, data_abertura: '2026-07-01' });
+    inserirDocumento({ ano: 2099, titulo: 'Data futura', data_publicacao: '2099-01-01' });
+
+    const resultado = listDocumentos({ ordem: 'publicacao', pagina: 1, limite: 10 });
+
+    expect(resultado.dados.map((doc) => doc.titulo)).toEqual([
+      'Publicacao recente',
+      'Ano maior, publicacao antiga',
+      'Data futura',
+      'Sem data',
+    ]);
+  });
+
   it('expõe flag divergencia_ano_publicacao e traz o documento ao filtrar por qualquer um dos dois anos', () => {
     inserirDocumento({
       numero: '0135/2023',
