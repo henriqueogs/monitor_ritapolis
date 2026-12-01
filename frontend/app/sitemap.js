@@ -30,6 +30,7 @@ const PAGINAS_ESTATICAS = [
   '/temas',
   '/analises',
   '/acervo',
+  '/novidades',
   '/transparencia/finalidades',
   '/inteligencia',
   '/sobre',
