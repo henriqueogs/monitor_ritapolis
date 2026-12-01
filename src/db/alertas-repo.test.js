@@ -261,6 +261,41 @@ describe('alertas-repo', () => {
 
       expect(repo.getAlerta(id).estado_editorial).toBe('rejeitado');
     });
+
+    it('revisao reprovada 3 vezes pela checagem nao reabre com evidencia nova (IA nao tenta ate passar)', () => {
+      // Caso real (Na Lupa 207/435): a janela de fatos mudava o hash a cada ciclo,
+      // o item voltava a candidato, a IA reescrevia e a 7a versao foi publicada sozinha.
+      seedDocumento(1, '2025-03-01');
+      seedDocumento(2, '2025-03-02');
+      const base = { tipo: 'tematico', titulo: 'Evento 2025', chave_unica: 'evento-loteria', severidade: 'info' };
+      const gerar = (trecho) =>
+        repo.upsertAlerta(
+          { ...base, estado_editorial: 'candidato', estado_editorial_origem: 'gerador_factual' },
+          [{ documento_id: 1 }],
+          [{ documento_id: 1, papel: 'fato', trecho_fonte: trecho }, { documento_id: 2, papel: 'fato', origem_hash: trecho }]
+        );
+      const { id } = gerar('v0');
+      for (let i = 1; i <= 3; i += 1) {
+        repo.setEstadoEditorial(id, 'revisao', { origem: 'gate_editorial', motivos: ['EDITORIAL_CONTRADICTS_FACTS'] });
+        gerar(`v${i}`);
+      }
+      expect(repo.getAlerta(id).estado_editorial).toBe('revisao');
+    });
+
+    it('revisao reprovada menos de 3 vezes ainda reabre quando a evidencia muda', () => {
+      seedDocumento(1, '2025-03-01');
+      const base = { tipo: 'tematico', titulo: 'Evento 2025', chave_unica: 'evento-reabre', severidade: 'info' };
+      const gerar = (h) =>
+        repo.upsertAlerta(
+          { ...base, estado_editorial: 'candidato', estado_editorial_origem: 'gerador_factual' },
+          [{ documento_id: 1 }],
+          [{ documento_id: 1, papel: 'fato', origem_hash: h }]
+        );
+      const { id } = gerar('a');
+      repo.setEstadoEditorial(id, 'revisao', { origem: 'gate_editorial', motivos: ['EDITORIAL_CONTRADICTS_FACTS'] });
+      gerar('b');
+      expect(repo.getAlerta(id).estado_editorial).toBe('candidato');
+    });
   });
 
   describe('removerAtivosNaoListados', () => {

@@ -365,9 +365,19 @@ function extrairEvento(fato) {
   return null;
 }
 
+// Só documento de compra conta como "processo do evento": decreto de crédito,
+// portaria de expediente e requerimento citam a festa, mas não contratam nada.
+const TIPOS_DOCUMENTO_COMPRA = new Set(['edital', 'publicacao_extrato', 'contrato']);
+
 function candidatosEventos(fatos) {
   const grupos = new Map();
-  for (const fato of fatos.filter((item) => item.tipo === 'eventos' && item.subtipo === 'evento_publico')) {
+  const fatosEvento = fatos.filter(
+    (item) =>
+      item.tipo === 'eventos' &&
+      item.subtipo === 'evento_publico' &&
+      TIPOS_DOCUMENTO_COMPRA.has(item.documento_tipo)
+  );
+  for (const fato of fatosEvento) {
     const ano = anoFato(fato);
     const evento = extrairEvento(fato);
     if (!ano || !evento) {continue;}

@@ -1,6 +1,6 @@
 'use strict';
 
-const { gerarCandidatosInvestigativos, candidatosRiscosResumo } = require('./discovery-candidates');
+const { gerarCandidatosInvestigativos, candidatosRiscosResumo, candidatosEventos } = require('./discovery-candidates');
 
 function fato(id, tipo, subtipo, documentoId, ano, overrides = {}) {
   return {
@@ -37,6 +37,7 @@ describe('gerarCandidatosInvestigativos', () => {
       ...Array.from({ length: 3 }, (_, i) => fato(60 + i, 'eventos', 'evento_publico', 70 + i, 2026, {
         titulo: `${42 + 0} Exposicao Agropecuaria - contratacao ${i + 1}`,
         trecho_fonte: `Servico destinado a 42 Exposicao Agropecuaria de Ritapolis`,
+        documento_tipo: 'edital',
       })),
     ];
 
@@ -163,5 +164,36 @@ describe('candidatosRiscosResumo', () => {
 
     expect(recorrencia.titulo).not.toMatch(/_{3,}/);
     expect(recorrencia.titulo).toMatch(/^CNPJ 18557553000105/);
+  });
+
+});
+
+describe('candidatosEventos', () => {
+  const evento = (id, documentoTipo, titulo) =>
+    fato(id, 'eventos', 'evento_publico', 100 + id, 2025, { titulo, trecho_fonte: titulo, documento_tipo: documentoTipo });
+
+  it('so conta documentos de compra: decreto, portaria e requerimento nao viram "processos do evento"', () => {
+    // Caso real (Na Lupa 207/435/454): credito suplementar, expediente da Camara e
+    // requerimento eram contados como contratacoes do evento.
+    const fatos = [
+      evento(1, 'decreto', 'Decreto de credito suplementar - Carnaval 2025'),
+      evento(2, 'portaria', 'Portaria sobre o expediente no Carnaval de 2025'),
+      evento(3, 'requerimento', 'Requerimento sobre o Carnaval 2025'),
+      evento(4, 'edital', 'Chamamento para ambulantes no Carnaval 2025'),
+    ];
+
+    expect(candidatosEventos(fatos)).toHaveLength(0);
+  });
+
+  it('gera o candidato quando ha ao menos dois documentos de compra do evento', () => {
+    const fatos = [
+      evento(1, 'edital', 'Contratacao de palco para o Carnaval 2025'),
+      evento(2, 'publicacao_extrato', 'Extrato de contrato de som do Carnaval 2025'),
+      evento(3, 'decreto', 'Decreto de credito suplementar - Carnaval 2025'),
+    ];
+
+    const [candidato] = candidatosEventos(fatos);
+
+    expect(candidato.documentos_ids.sort()).toEqual([101, 102]);
   });
 });

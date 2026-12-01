@@ -319,7 +319,7 @@ function listarFatosParaAlertas({ tipo, subtipo, ano, limite = 5000 } = {}) {
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   return db
     .prepare(
-      `SELECT f.*, d.titulo, d.numero AS documento_numero, d.ano, d.data_publicacao,
+      `SELECT f.*, d.titulo, d.tipo AS documento_tipo, d.numero AS documento_numero, d.ano, d.data_publicacao,
               d.url_origem, d.valor_estimado AS documento_valor_estimado,
               ld.vencedor_nome, ld.vencedor_cnpj, ${sqlValorFinalHomologado('ld')} AS documento_valor_final,
               a.nome AS anexo_nome, a.url AS anexo_url
