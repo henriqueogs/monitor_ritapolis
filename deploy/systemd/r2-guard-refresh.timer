@@ -1,0 +1,12 @@
+# Hora em hora, no minuto 17 (mesmo horário do workflow). Persistent=true recupera uma execução
+# perdida se a VM estava desligada.
+[Unit]
+Description=Atualiza o guard do R2 de hora em hora
+
+[Timer]
+OnCalendar=*:17
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
