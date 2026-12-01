@@ -543,6 +543,7 @@ function createServer({ servicoPerguntar } = {}) {
       status: req.query.status || undefined,
       qualidade: req.query.qualidade || undefined,
       termo: req.query.q || undefined,
+      ordem: req.query.ordem || undefined,
       pagina,
       limite
     });

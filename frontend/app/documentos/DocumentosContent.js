@@ -18,6 +18,7 @@ function buildFilters(searchParams) {
     ano: currentValue(searchParams, 'ano'),
     status: currentValue(searchParams, 'status'),
     qualidade: currentValue(searchParams, 'qualidade'),
+    ordem: currentValue(searchParams, 'ordem'),
     pagina: currentValue(searchParams, 'pagina') || '1',
     limite: '20'
   };
@@ -30,7 +31,8 @@ function preservedFilters(filters) {
     tipo: filters.tipo,
     ano: filters.ano,
     status: filters.status,
-    qualidade: filters.qualidade
+    qualidade: filters.qualidade,
+    ordem: filters.ordem
   };
 }
 
@@ -41,14 +43,16 @@ export default async function DocumentosContent({ searchParams: searchParamsProm
   // Usar FTS5 quando há termo de busca — resultados ordenados por relevância com snippets
   const fetchFn = filters.q && filters.q.length >= 2 ? fetchBusca : fetchDocumentos;
   const [data, estatisticas] = await Promise.all([fetchFn(filters), fetchEstatisticas()]);
+  const isNovidades = filters.ordem === 'publicacao';
 
   return (
     <main className="page-container">
       <div className="page-title">
-        <h1>Acervo de documentos</h1>
+        <h1>{isNovidades ? 'Novidades' : 'Acervo de documentos'}</h1>
         <p>
-          Tudo o que a Prefeitura e a Câmara publicaram, do mais recente ao mais antigo. Use os filtros
-          para encontrar por assunto, fonte, tipo ou ano.
+          {isNovidades
+            ? 'Tudo o que a Prefeitura e a Câmara publicaram, pela data de publicação, do mais recente ao mais antigo.'
+            : 'Use filtros simples para encontrar publicacoes por assunto, fonte, tipo ou ano.'}
         </p>
       </div>
 
@@ -65,11 +69,15 @@ export default async function DocumentosContent({ searchParams: searchParamsProm
 
       <SectionBlock
         title={`${data.total} documentos encontrados`}
-        description="Resultados separados por ano, com fonte oficial sempre disponivel no detalhe."
+        description={
+          isNovidades
+            ? 'Sem data de publicação vão ao fim. Fonte oficial sempre disponivel no detalhe.'
+            : 'Resultados separados por ano, com fonte oficial sempre disponivel no detalhe.'
+        }
       >
         <DocumentList
           documentos={data.dados}
-          groupedByYear
+          groupedByYear={!isNovidades}
           emptyMessage="Nenhum documento encontrado com esses filtros. Tente buscar por uma palavra mais geral ou remover algum filtro."
         />
         <Pagination

@@ -503,9 +503,8 @@ export function fetchEstatisticas() {
 
 export function fetchPainelCidadao() {
   return fetchJson('/painel-cidadao', { revalidate: 600 }).catch(async () => {
-    const [estatisticas, recentes, licitacoes, coletas] = await Promise.all([
+    const [estatisticas, licitacoes, coletas] = await Promise.all([
       fetchEstatisticas().catch(() => emptyEstatisticas()),
-      fetchDocumentos({ limite: 8 }).catch(() => emptyList({ limite: 8 })),
       fetchLicitacoes({ limite: 5 }).catch(() => emptyList({ limite: 5 })),
       fetchColetas({ limite: 5 }).catch(() => ({ dados: [] }))
     ]);
@@ -518,7 +517,8 @@ export function fetchPainelCidadao() {
         valor_estimado_total: estatisticas.valor_estimado_total,
         ultima_coleta: estatisticas.ultima_coleta
       },
-      publicacoes_recentes: recentes.dados,
+      // listDocumentos ordena por ano, não por publicação (§11.2): sem o endpoint, a home esconde o bloco.
+      publicacoes_recentes: [],
       licitacoes_recentes: licitacoes.dados,
       licitacoes_ano_corrente: estatisticas.licitacoes_ano_corrente || null,
       anos: estatisticas.por_ano || [],

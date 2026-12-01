@@ -402,7 +402,12 @@ function buildDocumentoWhere({ fonte, tipo, ano, status, termo, qualidade }, par
   return filters.length ? `WHERE ${filters.join(' AND ')}` : '';
 }
 
-function listDocumentos({ fonte, tipo, ano, status, termo, qualidade, pagina = 1, limite = 20 }) {
+const ORDEM_POR_ANO = 'COALESCE(ano, 0) DESC, COALESCE(data_publicacao, data_abertura) DESC, id DESC';
+// "Novidades" (§11.2): só data de publicação real; sem data e data futura vão ao fim.
+const ORDEM_POR_PUBLICACAO = `(date(data_publicacao) IS NULL OR date(data_publicacao) > date('now', 'localtime')),
+         date(data_publicacao) DESC, id DESC`;
+
+function listDocumentos({ fonte, tipo, ano, status, termo, qualidade, ordem, pagina = 1, limite = 20 }) {
   const params = {};
   const whereClause = buildDocumentoWhere({ fonte, tipo, ano, status, termo, qualidade }, params);
   const total = db.prepare(`SELECT COUNT(*) as total FROM documentos ${whereClause}`).get(params).total;
@@ -461,7 +466,7 @@ function listDocumentos({ fonte, tipo, ano, status, termo, qualidade, pagina = 1
               ) AS tem_leitura_integrada
        FROM documentos d
        ${whereClause}
-       ORDER BY COALESCE(ano, 0) DESC, COALESCE(data_publicacao, data_abertura) DESC, id DESC
+       ORDER BY ${ordem === 'publicacao' ? ORDEM_POR_PUBLICACAO : ORDEM_POR_ANO}
        LIMIT @limite OFFSET @offset`
     )
     .all({ ...params, limite, offset });
