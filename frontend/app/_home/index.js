@@ -3,6 +3,7 @@ import HomeHero from './components/HomeHero';
 import HomeHubsData from './components/HomeHubsData';
 import HomeHubsSkeleton from './components/HomeHubsSkeleton';
 import HomeQuickLinks from './components/HomeQuickLinks';
+import UltimasPublicacoesData from './components/UltimasPublicacoesData';
 import CityContext from './components/CityContext';
 import LimitsAndSourcesData from './components/LimitsAndSourcesData';
 import LimitsAndSourcesSkeleton from './components/LimitsAndSourcesSkeleton';
@@ -20,6 +21,9 @@ export default function HomePage() {
   return (
     <main className="page-container page-observatory">
       <HomeHero />
+      <Suspense fallback={null}>
+        <UltimasPublicacoesData />
+      </Suspense>
       <Suspense fallback={<HomeHubsSkeleton />}>
         <HomeHubsData />
       </Suspense>

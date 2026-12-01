@@ -46,7 +46,10 @@ export default async function DocumentosContent({ searchParams: searchParamsProm
     <main className="page-container">
       <div className="page-title">
         <h1>Acervo de documentos</h1>
-        <p>Use filtros simples para encontrar publicacoes por assunto, fonte, tipo ou ano.</p>
+        <p>
+          Tudo o que a Prefeitura e a Câmara publicaram, do mais recente ao mais antigo. Use os filtros
+          para encontrar por assunto, fonte, tipo ou ano.
+        </p>
       </div>
 
       <DocumentFilters filters={filters} action={basePath} />
