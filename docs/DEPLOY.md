@@ -168,6 +168,26 @@ reiniciar o serviço. Antes de trocar, confirme que a chave da VM tem acesso ao 
 um resumo real: `.github/workflows/pipeline-health.yml` e `scripts/ai-test.js` ajudam. Histórico das
 trocas e dos candidatos testados: comentário de `nvidiaModel` em `src/config.js`.
 
+### Arquivo grande demais para a coleta
+
+A coleta não baixa arquivo acima de 50 MB (`maxContentLength`) e o registra em
+`pipeline_file_limits` (revisão automática a cada 30 dias). Isso não é alerta: o endpoint de saúde
+traz o aviso `arquivos_grandes_processar_localmente` e a lista `arquivos_grandes` (URL e data de
+revisão), e o workflow "Pipeline health (IA)" imprime `arquivo_grande url=...`. O processamento é
+local, e o resultado sobe por `url_pdf`:
+
+```bash
+# 1. Na sua máquina: baixe o arquivo (navegador/curl) e rode o OCR página a página (retomável).
+node scripts/ocr-pdf-grande.js --arquivo=arquivo.pdf --url-pdf=<URL do aviso> --exportar=arquivo.json
+# 2. Envie o JSON para a VM e aplique (só documentos com a mesma url_pdf, status imagem/erro_pdf e sem texto):
+scp arquivo.json oracle-vm:/tmp/
+ssh oracle-vm "cd /opt/monitor-ritapolis && node scripts/aplicar-ocr-exportado.js /tmp/arquivo.json"          # dry-run
+ssh oracle-vm "cd /opt/monitor-ritapolis && node scripts/aplicar-ocr-exportado.js /tmp/arquivo.json --apply"
+```
+
+Depois de aplicado, apague o JSON de `/tmp` e o registro some do aviso quando a próxima revisão
+(`next_check_at`) não encontrar mais o arquivo acima do teto ou quando o documento tiver texto.
+
 ## Disjuntor de uso do R2
 
 `.github/workflows/r2-usage-guard.yml` roda de hora em hora, verifica a

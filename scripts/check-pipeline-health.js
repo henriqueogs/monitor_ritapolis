@@ -34,6 +34,13 @@ function main(raw) {
       console.log(`  falha id=${f.id} etapa=${f.kind} categoria=${f.categoria}`);
     }
   }
+  // Arquivo acima do teto de download: só a URL; o processamento é local (docs/DEPLOY.md).
+  for (const a of saude.arquivos_grandes || []) {
+    console.log(`arquivo_grande url=${a.url} revisao_ate=${a.revisao_ate}`);
+  }
+  if (saude.arquivos_grandes?.length) {
+    console.log('  processar localmente (OCR de PDF: scripts/ocr-pdf-grande.js) e subir com aplicar-ocr-exportado.js; ver docs/DEPLOY.md');
+  }
   if (saude.status !== 'ok') {
     console.error('::error::Pipeline de IA em alerta — ver motivos acima.');
     process.exit(1);

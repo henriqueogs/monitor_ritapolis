@@ -5,6 +5,7 @@ jest.mock('../db/pipeline-saude-repo', () => ({
   getUltimoErroResumo: jest.fn(),
   contarRecentesSemResumo: jest.fn(),
   getCampanhaHistorica: jest.fn(),
+  listarArquivosGrandes: jest.fn().mockReturnValue([]),
   getConsumoHistorico: jest.fn().mockReturnValue([{ kind: 'summary', execucoes: 2, ms: 600000, docs: 2, erros: 1 }]),
 }));
 jest.mock('../ai/ai-daily-scheduler', () => ({ getStatus: jest.fn() }));
@@ -97,6 +98,26 @@ describe('pipeline-saude-service', () => {
     expect(result.status).toBe('alerta');
     expect(result.motivos).toContain('backup_falhou');
     expect(JSON.stringify(result)).not.toContain('secret=xyz');
+  });
+  it('arquivo acima do limite de download vira aviso para processar localmente, sem alertar nem expor o erro', () => {
+    const pipeline = require('../pipeline/coordinator');
+    pipeline.enabled.mockReturnValue(true);
+    pipeline.status.mockReturnValue({
+      active: null, counts: [], oldest_pending: null, safety: { paused: false }, failures: [],
+    });
+    repo.contarRecentesSemResumo.mockReturnValue({ total: 9, semResumo: 0, semTexto: 4 });
+    repo.listarArquivosGrandes.mockReturnValue([
+      { url: 'https://site.gov.br/loa.pdf', reason: 'maxContentLength size of 52428800 exceeded secret=k', next_check_at: '2026-12-30T00:00:00Z' },
+      { url: 'https://site.gov.br/outro.pdf', reason: 'HTTP 404', next_check_at: '2026-12-30T00:00:00Z' },
+    ]);
+    const result = getSaudePipeline({ agora: AGORA });
+    expect(result.avisos).toContain('arquivos_grandes_processar_localmente');
+    expect(result.motivos).not.toContain('arquivos_grandes_processar_localmente');
+    expect(result.arquivos_grandes).toEqual([
+      { url: 'https://site.gov.br/loa.pdf', revisao_ate: '2026-12-30T00:00:00Z' },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('secret=k');
+    repo.listarArquivosGrandes.mockReturnValue([]);
   });
   it('falhas atuais e pausa de seguranca impedem falso ok sem expor erro cru', () => {
     const pipeline = require('../pipeline/coordinator');

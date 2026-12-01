@@ -125,7 +125,19 @@ function getConsumoHistorico({ desde }) {
     .all(desde);
 }
 
+// Arquivos que a coleta não baixa (acima do teto); a tabela nasce no primeiro registro.
+function listarArquivosGrandes() {
+  const existe = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pipeline_file_limits'")
+    .get();
+  if (!existe) {
+    return [];
+  }
+  return db.prepare('SELECT url, reason, next_check_at FROM pipeline_file_limits').all();
+}
+
 module.exports = {
+  listarArquivosGrandes,
   getConsumoHistorico,
   getUltimoResumoOk,
   getUltimoErroResumo,

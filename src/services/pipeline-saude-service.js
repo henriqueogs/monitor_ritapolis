@@ -10,6 +10,7 @@ const repo = require('../db/pipeline-saude-repo');
 const aiScheduler = require('../ai/ai-daily-scheduler');
 const { avaliarSaudePipeline, avaliarCampanhaHistorica } = require('../ai/pipeline-saude');
 const { classifyAiError } = require('../ai/operation-policy');
+const { isOversized } = require('../pipeline/file-policy');
 
 // Failures that need a human or a dedicated path (oversized file, source
 // changed/unreadable) are not provider or code faults.
@@ -113,11 +114,21 @@ function getSaudePipeline({ agora = new Date() } = {}) {
   ) {
     avaliacao.motivos.push('fila_pendente_24h');
   }
+  // Aviso, não alerta: o arquivo acima do teto de download espera OCR/processamento local
+  // (scripts/ocr-pdf-grande.js + aplicar-ocr-exportado.js). Só a URL e a data de revisão saem.
+  const arquivosGrandes = repo
+    .listarArquivosGrandes()
+    .filter(a => isOversized({ message: a.reason }))
+    .map(a => ({ url: a.url, revisao_ate: a.next_check_at }));
+  if (arquivosGrandes.length) {
+    avisos.push('arquivos_grandes_processar_localmente');
+  }
   avaliacao.status = avaliacao.motivos.length ? 'alerta' : 'ok';
 
   return {
     ...avaliacao,
     avisos,
+    ...(arquivosGrandes.length ? { arquivos_grandes: arquivosGrandes } : {}),
     ...(campanha ? { campanha: campanha.resumo } : {}),
     ...(pipeline.enabled()
       ? {
