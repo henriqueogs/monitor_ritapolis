@@ -31,6 +31,19 @@ describe('check-pipeline-health.js', () => {
     expect(r.stdout).toContain('falhas_por_categoria: timeout=1 revisao_fonte=1');
   });
 
+  it('lista os arquivos grandes que precisam de processamento local', () => {
+    const r = rodar({
+      status: 'ok',
+      motivos: [],
+      avisos: ['arquivos_grandes_processar_localmente'],
+      arquivos_grandes: [{ url: 'https://site.gov.br/loa.pdf', revisao_ate: '2026-12-30T00:00:00Z' }],
+    });
+
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('arquivo_grande url=https://site.gov.br/loa.pdf revisao_ate=2026-12-30T00:00:00Z');
+    expect(r.stdout).toContain('ocr-pdf-grande.js');
+  });
+
   it('sem bloco pipeline não imprime a seção de falhas e sai 0 quando ok', () => {
     const r = rodar({ status: 'ok', motivos: [] });
 
