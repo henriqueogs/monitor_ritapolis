@@ -10,7 +10,7 @@ import { AREAS, FERRAMENTAS } from '../lib/modulos';
 const links = [
   { href: '/', label: 'Início', exact: true },
   // Atalho transversal: as áreas separam por assunto, mas o cidadão também quer "o que saiu de novo".
-  { href: '/acervo?ordem=publicacao', label: 'Novidades' },
+  { href: '/novidades', label: 'Novidades' },
   ...AREAS.map((area) => ({
     href: area.href,
     label: area.titulo,
@@ -27,7 +27,7 @@ const links = [
 function isLinkActive(link, pathname) {
   if (link.exact) return pathname === link.href;
   if (link.children?.some((child) => pathname.startsWith(child.href))) return true;
-  return pathname.startsWith(link.href.split('?')[0]);
+  return pathname.startsWith(link.href);
 }
 
 export default function NavLinks() {

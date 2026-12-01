@@ -21,7 +21,7 @@ export default async function UltimasPublicacoesData() {
           </p>
         </div>
         <div className="section-aside">
-          <Link href="/acervo?ordem=publicacao" prefetch={false}>
+          <Link href="/novidades" prefetch={false}>
             Ver todas →
           </Link>
         </div>
