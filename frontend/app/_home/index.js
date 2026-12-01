@@ -21,11 +21,12 @@ export default function HomePage() {
   return (
     <main className="page-container page-observatory">
       <HomeHero />
-      <Suspense fallback={null}>
-        <UltimasPublicacoesData />
-      </Suspense>
       <Suspense fallback={<HomeHubsSkeleton />}>
         <HomeHubsData />
+      </Suspense>
+      {/* Botão no hero leva a /novidades; o card fica depois das áreas. */}
+      <Suspense fallback={null}>
+        <UltimasPublicacoesData />
       </Suspense>
       <HomeQuickLinks />
       <CityContext />

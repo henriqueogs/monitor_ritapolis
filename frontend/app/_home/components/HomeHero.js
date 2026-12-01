@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import styles from '../styles.module.css';
 
 // So' titulo + descricao aqui -- chips de categoria e "coletado
@@ -22,6 +23,10 @@ export default function HomeHero() {
           Editais, decretos, licitações e gastos de Ritápolis, Minas Gerais —
           organizados com dados reais, sempre com caminho para a fonte oficial.
         </p>
+
+        <Link href="/novidades" prefetch={false} className="button button-primary">
+          Últimas publicações →
+        </Link>
       </div>
     </section>
   );
