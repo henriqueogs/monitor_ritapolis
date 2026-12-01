@@ -227,6 +227,21 @@ function buildEvidenciasHash(evidencias = []) {
   return normalizadas.length ? buildHash(normalizadas) : null;
 }
 
+// Depois de N reprovações da checagem, a revisão só sai por decisão humana: sem
+// isso, cada mudança de evidência gerava texto novo da IA até um passar (Na Lupa 207/435).
+const MAX_REPROVACOES_GATE = 3;
+const ORIGENS_GATE = ['gate_editorial', 'gate_factual'];
+
+function contarReprovacoesGate(alertaId) {
+  const placeholders = ORIGENS_GATE.map(() => '?').join(',');
+  return db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM alertas_editorial_historico
+        WHERE alerta_id = ? AND estado_novo = 'revisao' AND origem IN (${placeholders})`
+    )
+    .get(alertaId, ...ORIGENS_GATE).n;
+}
+
 function registrarHistorico({ alertaId, anterior = null, novo, origem = 'sistema', motivos = [], evidenciasHash = null }) {
   db.prepare(
     `INSERT INTO alertas_editorial_historico (
@@ -263,7 +278,10 @@ function upsertAlerta(alerta, documentos = [], evidencias = []) {
     // estados terminais seguem exigindo mesmoHash: conteúdo novo ali é sinal
     // legítimo de que vale reinvestigar.
     const rejeitado = existing.estado_editorial === 'rejeitado';
-    const preservarEstadoTerminal = origemGerador && estadoTerminal && (mesmoHash || rejeitado);
+    const revisaoTravada =
+      existing.estado_editorial === 'revisao' && contarReprovacoesGate(existing.id) >= MAX_REPROVACOES_GATE;
+    const preservarEstadoTerminal =
+      origemGerador && estadoTerminal && (mesmoHash || rejeitado || revisaoTravada);
     const estadoEditorial = preservarEstadoTerminal
       ? existing.estado_editorial
       : estadoInformado
