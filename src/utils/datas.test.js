@@ -68,6 +68,25 @@ describe('extrairAnoInstrumento', () => {
       })
     ).toBe(2020);
   });
+
+  it('ano do número do processo prevalece sobre anos futuros citados no objeto (Réveillon 2026/2027)', () => {
+    expect(
+      extrairAnoInstrumento({
+        numero: '0095/2026',
+        titulo:
+          'Processo 0095/2026 - Inexigibilidade nº 012/2026 - Réveillon 2026/2027, no dia 01 de janeiro de 2027.',
+        dataPublicacao: '2026-10-30',
+      })
+    ).toBe(2026);
+
+    expect(
+      extrairAnoInstrumento({
+        numero: '0096/2026',
+        titulo: 'Processo 0096/2026 - Tênis Escolar para a demanda 2026/2027',
+        dataPublicacao: '2026-11-06',
+      })
+    ).toBe(2026);
+  });
 });
 
 describe('validarDataIso e normalizarDataIso', () => {

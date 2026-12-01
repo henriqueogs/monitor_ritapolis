@@ -86,6 +86,11 @@ function extrairAno({ dataPublicacao = null, dataAbertura = null, numero = null,
  * da publicação (permitindo acionar a flag `divergencia_ano_publicacao`).
  */
 function extrairAnoInstrumento({ numero = null, titulo = null, dataPublicacao = null, dataAbertura = null } = {}) {
+  // O número (0095/2026) é o ano do processo; o título pode citar anos do objeto ("Réveillon 2026/2027").
+  const anoNumero = extrairAnoDoTexto(numero, null);
+  if (anoValido(anoNumero)) {
+    return anoNumero;
+  }
   const anoTexto = extrairAnoDoTexto(numero, titulo);
   if (anoValido(anoTexto)) {
     return anoTexto;
