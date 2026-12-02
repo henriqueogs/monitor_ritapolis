@@ -4,6 +4,8 @@ const {
   normalizarTipoModalidade,
   parseModalidadeDespesa,
   parseModalidadeEdital,
+  parseProcessoLicitacaoRef,
+  parseProcessoTitulo,
   modalidadesCorrespondem,
   vinculoDocumentoExato,
 } = require('./modalidade');
@@ -56,6 +58,14 @@ describe('vinculoDocumentoExato', () => {
   it('recusa quando um dos lados nao tem modalidade parseavel', () => {
     expect(vinculoDocumentoExato('Pregao', 'Pregao 1/2026')).toBe(false);
   });
+
+  it('com número do processo, decide pelo processo e ignora a modalidade', () => {
+    const titulo = 'Processo 0111/2025 - Adesão nº 023/2025 - Iluminação de Natal';
+    const modalidadeDaAta = 'Adesão a Registro de Preços - 00272025';
+
+    expect(vinculoDocumentoExato(modalidadeDaAta, titulo, '00011125 / 0')).toBe(true);
+    expect(vinculoDocumentoExato(modalidadeDaAta, titulo, '00011825 / 0')).toBe(false);
+  });
 });
 
 describe('licitacoes/modalidade · parseModalidadeDespesa', () => {
@@ -74,6 +84,34 @@ describe('licitacoes/modalidade · parseModalidadeDespesa', () => {
   it('retorna null sem código numérico', () => {
     expect(parseModalidadeDespesa('Pregão')).toBeNull();
     expect(parseModalidadeDespesa('')).toBeNull();
+  });
+});
+
+describe('licitacoes/modalidade · parseProcessoLicitacaoRef', () => {
+  it('lê processo e ano do código do portal (6 dígitos de número + 2 do ano)', () => {
+    expect(parseProcessoLicitacaoRef('00011125 / 0')).toEqual({ numero: 111, ano: 2025 });
+    expect(parseProcessoLicitacaoRef('00002018 / -')).toEqual({ numero: 20, ano: 2018 });
+  });
+
+  it('retorna null para vazio ou formato desconhecido', () => {
+    expect(parseProcessoLicitacaoRef(null)).toBeNull();
+    expect(parseProcessoLicitacaoRef('')).toBeNull();
+    expect(parseProcessoLicitacaoRef('abc')).toBeNull();
+    expect(parseProcessoLicitacaoRef('00000025 / 0')).toBeNull();
+  });
+});
+
+describe('licitacoes/modalidade · parseProcessoTitulo', () => {
+  it('lê o número do processo do título do documento', () => {
+    expect(parseProcessoTitulo('Processo 0111/2025 - Adesão nº 023/2025 - Natal')).toEqual({
+      numero: 111,
+      ano: 2025,
+    });
+    expect(parseProcessoTitulo('Processo 0034/19 - Pregão Presencial RP 016/2019')).toEqual({
+      numero: 34,
+      ano: 2019,
+    });
+    expect(parseProcessoTitulo('Lei 1.740/2025')).toBeNull();
   });
 });
 

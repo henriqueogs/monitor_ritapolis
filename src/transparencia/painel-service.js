@@ -13,6 +13,8 @@ const {
 } = require('../db/transparencia-repo');
 const { agruparPorMandato, resolverExercicios, montarPeriodo } = require('../utils/mandato');
 const { comLinkPortal } = require('./portal-links');
+const { resumirExecucao } = require('./execucao');
+const { getExecucaoPorDespesas } = require('../db/despesa-movimentos-repo');
 const { memoTtl } = require('../utils/memo-ttl');
 const { registrar } = require('../services/cache-registry');
 
@@ -59,12 +61,30 @@ function getDespesasComPortal(filtros = {}) {
   return { ...resultado, dados: comLinkPortal(resultado.dados) };
 }
 
+// Cada empenho leva os totais oficiais de execução (quando o detalhe já foi lido).
 function getDespesasDocumentoComPortal(documentoId) {
-  return comLinkPortal(getDespesasPorDocumento(documentoId));
+  const empenhos = comLinkPortal(getDespesasPorDocumento(documentoId));
+  const execucoes = getExecucaoPorDespesas(empenhos.map(e => e.id));
+  return empenhos.map(e => {
+    const x = execucoes.get(e.id);
+    return {
+      ...e,
+      execucao: x
+        ? {
+            empenhado: x.valor_empenhado,
+            liquidado: x.valor_liquidado,
+            pago: x.valor_pago,
+            ultimo_pagamento: x.ultimo_pagamento,
+            atualizado_em: x.atualizado_em,
+          }
+        : null,
+    };
+  });
 }
 
 module.exports = {
   getPainelTransparencia,
   getDespesasComPortal,
   getDespesasDocumentoComPortal,
+  resumirExecucao,
 };

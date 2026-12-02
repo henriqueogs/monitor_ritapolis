@@ -124,17 +124,47 @@ function modalidadesCorrespondem(a, b) {
  * Sem os dois parses não há evidência suficiente para exibir o documento
  * como "licitação de origem".
  */
-function vinculoDocumentoExato(modalidadeDespesa, tituloDocumento) {
+function vinculoDocumentoExato(modalidadeDespesa, tituloDocumento, licitacaoRef = null) {
+  // Com número do processo, ele decide (ver parseProcessoLicitacaoRef).
+  const proc = parseProcessoLicitacaoRef(licitacaoRef);
+  if (proc) {
+    const doc = parseProcessoTitulo(tituloDocumento);
+    return Boolean(doc) && doc.numero === proc.numero && doc.ano === proc.ano;
+  }
   return modalidadesCorrespondem(
     parseModalidadeDespesa(modalidadeDespesa),
     parseModalidadeEdital(tituloDocumento)
   );
 }
 
+// Despesa: código de licitação do portal "00011125 / 0" → processo 111/2025 (6 dígitos de número
+// + 2 do ano; o sufixo é o lote). Identifica o processo da Prefeitura, ao contrário da modalidade,
+// que numa adesão traz o número da ata do órgão gerenciador.
+function parseProcessoLicitacaoRef(ref) {
+  const m = String(ref ?? '').trim().match(/^(\d{6})(\d{2})\b/);
+  if (!m || !Number(m[1])) {
+    return null;
+  }
+  return { numero: Number(m[1]), ano: 2000 + Number(m[2]) };
+}
+
+// Documento: "Processo 0111/2025 - ..." → { numero: 111, ano: 2025 }
+function parseProcessoTitulo(titulo) {
+  // Ano com 2 ou 4 dígitos ("Processo 0034/19").
+  const m = String(titulo ?? '').match(/^Processo\s+(\d{1,4})\s*\/\s*(\d{4}|\d{2})\b/i);
+  if (!m) {
+    return null;
+  }
+  const ano = Number(m[2]);
+  return { numero: Number(m[1]), ano: ano < 100 ? 2000 + ano : ano };
+}
+
 module.exports = {
   normalizarTipoModalidade,
   parseModalidadeDespesa,
   parseModalidadeEdital,
+  parseProcessoLicitacaoRef,
+  parseProcessoTitulo,
   modalidadesCorrespondem,
   vinculoDocumentoExato,
 };

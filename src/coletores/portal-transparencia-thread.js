@@ -1,6 +1,7 @@
 'use strict';
 
 const { parseItensDespesa } = require('./despesa-itens');
+const { parseMovimentosDespesa } = require('./despesa-movimentos');
 
 /**
  * Coleta de despesas do Portal da Transparência via o fluxo "thread" que a
@@ -180,6 +181,8 @@ function parseDetalhamentoDespesa(html) {
     licitacao: campo('Licitação'),
     modalidade: campo('Modalidade'),
     itens: parseItensDespesa(texto),
+    // Anulações, liquidações e pagamentos (inclusive de estimativos/globais) e totais oficiais.
+    execucao: parseMovimentosDespesa(texto),
   };
 }
 

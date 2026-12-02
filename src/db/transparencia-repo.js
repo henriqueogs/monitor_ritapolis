@@ -35,6 +35,8 @@ const { buildCredorChave } = require('../transparencia/credor-chave');
 const {
   parseModalidadeDespesa,
   parseModalidadeEdital,
+  parseProcessoLicitacaoRef,
+  parseProcessoTitulo,
   vinculoDocumentoExato,
 } = require('../licitacoes/modalidade');
 const { sanitizeFtsQuery } = require('./fts-repo');
@@ -171,7 +173,7 @@ function ocultarVinculoDocumentoInexato(despesa) {
   if (!despesa?.documento_id) {
     return despesa;
   }
-  if (vinculoDocumentoExato(despesa.modalidade, despesa.documento_titulo)) {
+  if (vinculoDocumentoExato(despesa.modalidade, despesa.documento_titulo, despesa.licitacao_ref)) {
     return despesa;
   }
   return {
@@ -366,6 +368,47 @@ function desempatarPorCnpjVencedor(candidatos, credorCnpj) {
 }
 
 /**
+ * Índice "numero|ano" do processo (título "Processo 0111/2025 - ...") → documento_id. Processo
+ * repetido entre documentos fica ambíguo (null) e não vincula.
+ */
+function construirIndiceProcessos() {
+  const indice = new Map();
+  const titulos = db
+    .prepare("SELECT id, titulo FROM documentos WHERE titulo LIKE 'Processo %' ORDER BY id ASC")
+    .all();
+  for (const doc of titulos) {
+    const proc = parseProcessoTitulo(doc.titulo);
+    if (!proc) {
+      continue;
+    }
+    const chave = `${proc.numero}|${proc.ano}`;
+    indice.set(chave, indice.has(chave) ? null : doc.id);
+  }
+  return indice;
+}
+
+/**
+ * Documento de origem de uma despesa. O número do processo (licitacao_ref) manda: numa adesão a
+ * modalidade traz o número da ata de outro órgão, que coincide com adesões da Prefeitura de
+ * outro processo. Só sem processo cai na modalidade exata (tipo + número + ano).
+ */
+function documentoDaDespesa(desp, { processos, indice, colisoes }) {
+  const proc = parseProcessoLicitacaoRef(desp.licitacao_ref);
+  if (proc) {
+    return processos.get(`${proc.numero}|${proc.ano}`) ?? null;
+  }
+  const mod = parseModalidadeDespesa(desp.modalidade);
+  if (!mod || mod.numero === null) {
+    return null;
+  }
+  const chave = `${mod.tipo}|${mod.numero}|${mod.ano}`;
+  const candidatos = colisoes.get(chave);
+  const desempate =
+    candidatos && candidatos.length > 1 ? desempatarPorCnpjVencedor(candidatos, desp.credor_cnpj) : null;
+  return desempate || indice.get(chave) || null;
+}
+
+/**
  * Vincula despesas ao edital correspondente por correspondência EXATA de
  * modalidade (tipo + número + ano). Substitui o match por LIKE de número solto,
  * que casava o número da modalidade com o número do processo e ignorava o tipo.
@@ -383,18 +426,19 @@ function crosswalkDespesasDocumentos({ relink = false } = {}) {
     db.prepare('UPDATE transparencia_despesas SET documento_id = NULL WHERE documento_id IS NOT NULL').run();
   } else {
     db.prepare(
-      "UPDATE transparencia_despesas SET documento_id = NULL, atualizado_em = CURRENT_TIMESTAMP WHERE documento_id IS NOT NULL AND (modalidade IS NULL OR TRIM(modalidade) = '')"
+      "UPDATE transparencia_despesas SET documento_id = NULL, atualizado_em = CURRENT_TIMESTAMP WHERE documento_id IS NOT NULL AND (modalidade IS NULL OR TRIM(modalidade) = '') AND (licitacao_ref IS NULL OR TRIM(licitacao_ref) = '')"
     ).run();
   }
 
   const pendentes = db
     .prepare(
-      `SELECT id, documento_id, modalidade, credor_cnpj FROM transparencia_despesas
-        WHERE modalidade IS NOT NULL AND modalidade != ''`
+      `SELECT id, documento_id, modalidade, licitacao_ref, credor_cnpj FROM transparencia_despesas
+        WHERE (modalidade IS NOT NULL AND modalidade != '')
+           OR (licitacao_ref IS NOT NULL AND TRIM(licitacao_ref) != '')`
     )
     .all();
 
-  const { indice, colisoes } = construirIndiceEditaisPorModalidade();
+  const indices = { ...construirIndiceEditaisPorModalidade(), processos: construirIndiceProcessos() };
   const update = db.prepare(
     'UPDATE transparencia_despesas SET documento_id = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?'
   );
@@ -405,20 +449,7 @@ function crosswalkDespesasDocumentos({ relink = false } = {}) {
   let vinculados = 0;
   const idsVinculados = [];
   for (const desp of pendentes) {
-    const mod = parseModalidadeDespesa(desp.modalidade);
-    if (!mod || mod.numero === null) {
-      if (desp.documento_id !== null) {
-        limpar.run(desp.id);
-        vinculados += 1;
-        idsVinculados.push(desp.id);
-      }
-      continue;
-    }
-    const chave = `${mod.tipo}|${mod.numero}|${mod.ano}`;
-    const candidatos = colisoes.get(chave);
-    const documentoId = (candidatos && candidatos.length > 1
-      ? desempatarPorCnpjVencedor(candidatos, desp.credor_cnpj)
-      : null) || indice.get(chave);
+    const documentoId = documentoDaDespesa(desp, indices);
     // No modo normal, corrige também vínculos legados que apontam para outro
     // processo. No modo relink, ausência de correspondência permanece nula.
     if (documentoId) {
@@ -455,10 +486,37 @@ function crosswalkDespesasDocumentos({ relink = false } = {}) {
  * rótulo `empenho_agregado` fica em origem_detalhe para auditoria.
  * @returns {number} quantidade de detalhes enriquecidos
  */
+/**
+ * Vencedor que só existia por causa de um vínculo empenho→documento (origem_detalhe
+ * 'empenho_agregado') e cujo vínculo deixou de existir (ex.: corrigido pelo número do processo)
+ * é apagado; o preenchimento a seguir pode gravar o vencedor certo. Vencedor de outra origem
+ * (IA, contrato, PNCP) não é tocado.
+ */
+function limparVencedoresDerivadosOrfaos(candidatos) {
+  const vigentes = new Set(
+    candidatos.map((c) => `${c.documento_id}|${normalizarCnpj(c.credor_cnpj)}`)
+  );
+  const derivados = db.prepare(`
+    SELECT documento_id, vencedor_cnpj FROM licitacoes_detalhes
+    WHERE vencedor_cnpj IS NOT NULL AND origem = 'portal_transparencia'
+      AND origem_detalhe = 'empenho_agregado'
+  `).all();
+  const limpar = db.prepare(`
+    UPDATE licitacoes_detalhes SET vencedor_nome = NULL, vencedor_cnpj = NULL,
+           atualizado_em = CURRENT_TIMESTAMP
+    WHERE documento_id = ?
+  `);
+  for (const d of derivados) {
+    if (!vigentes.has(`${d.documento_id}|${normalizarCnpj(d.vencedor_cnpj)}`)) {
+      limpar.run(d.documento_id);
+    }
+  }
+}
+
 function enriquecerDetalhesComEmpenhos() {
   const candidatos = db.prepare(`
     SELECT
-      td.documento_id, td.credor_nome, td.credor_cnpj, td.valor, td.modalidade,
+      td.documento_id, td.credor_nome, td.credor_cnpj, td.valor, td.modalidade, td.licitacao_ref,
       d.titulo AS documento_titulo
     FROM transparencia_despesas td
     JOIN documentos d ON d.id = td.documento_id
@@ -468,7 +526,9 @@ function enriquecerDetalhesComEmpenhos() {
       AND ${sqlTipoOrdinario('td')}
       AND td.tipo NOT LIKE '%INSS%'
       AND td.tipo NOT LIKE '%Extra%'
-  `).all().filter((c) => vinculoDocumentoExato(c.modalidade, c.documento_titulo));
+  `).all().filter((c) => vinculoDocumentoExato(c.modalidade, c.documento_titulo, c.licitacao_ref));
+
+  limparVencedoresDerivadosOrfaos(candidatos);
 
   // Soma por (documento, credor) e mantém só o credor de maior valor por documento
   const porCredor = new Map();
@@ -637,7 +697,7 @@ function getDespesasPorDocumento(documentoId) {
     WHERE td.documento_id = ?
     ORDER BY td.data_empenho ASC
   `).all(documentoId)
-    .filter((despesa) => vinculoDocumentoExato(despesa.modalidade, despesa.documento_titulo))
+    .filter((despesa) => vinculoDocumentoExato(despesa.modalidade, despesa.documento_titulo, despesa.licitacao_ref))
     .map(decorarDespesaComFinalidade);
 }
 
@@ -752,7 +812,7 @@ function getPainelResumo({ exercicio, exercicios } = {}) {
     SELECT
       td.id, td.exercicio_orcamento, td.empenho, td.tipo,
       td.data_empenho, td.credor_nome, td.credor_cnpj, td.credor_chave,
-      td.valor, td.historico, td.modalidade,
+      td.valor, td.historico, td.modalidade, td.licitacao_ref,
       td.documento_id,
       d.titulo AS documento_titulo, d.numero AS documento_numero,
       ${CLASSIFICACAO_SELECT}

@@ -22,7 +22,7 @@ const ETAPAS = [
  * Linha do tempo empenho → liquidação → pagamento, com explicação cidadã de
  * cada etapa. Etapa sem data é mostrada como pendente — lacuna explícita.
  */
-export default function LinhaDoTempoPagamento({ empenho }) {
+export default function LinhaDoTempoPagamento({ empenho, notas = {} }) {
   return (
     <ol style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'grid', gap: 0 }}>
       {ETAPAS.map((etapa, i) => {
@@ -49,6 +49,9 @@ export default function LinhaDoTempoPagamento({ empenho }) {
                 <span style={{ fontSize: 13, color: concluida ? 'inherit' : 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
                   {concluida ? formatDate(data) : 'ainda não aconteceu'}
                 </span>
+                {concluida && notas[etapa.chave] ? (
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{notas[etapa.chave]}</span>
+                ) : null}
               </span>
               <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 {etapa.explicacao}

@@ -49,6 +49,7 @@ const {
   getPainelTransparencia,
   getDespesasComPortal,
   getDespesasDocumentoComPortal,
+  resumirExecucao,
 } = require('../transparencia/painel-service');
 const {
   getPainelCidadao,
@@ -804,7 +805,7 @@ function createServer({ servicoPerguntar } = {}) {
     const resumo = getResumoFinanceiroPorDocumento(id);
     const empenhos = getDespesasDocumentoComPortal(id);
 
-    return res.json({ resumo, empenhos });
+    return res.json({ resumo, execucao: resumirExecucao(empenhos), empenhos });
   });
 
   // ── Portal da Transparência ───────────────────────────────────────────────
