@@ -42,7 +42,7 @@ function getDespesaById(id) {
     )
     .get(Number(id));
   if (!row) {return null;}
-  if (row.documento_id && !vinculoDocumentoExato(row.modalidade, row.documento_titulo)) {
+  if (row.documento_id && !vinculoDocumentoExato(row.modalidade, row.documento_titulo, row.licitacao_ref)) {
     row.documento_id = null;
     row.documento_titulo = null;
     row.documento_numero = null;

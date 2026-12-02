@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import SectionBlock from '../../../components/SectionBlock';
-import { formatDate, formatMoney } from '../../../lib/format';
+import { formatDate, formatMoney, formatTimestampUtc } from '../../../lib/format';
 import { HOST_PORTAL_TRANSPARENCIA, PORTAL_TRANSPARENCIA_DESPESAS } from '../../../../lib/ente';
 
 // Listagem genérica do Portal — usada só como aside da seção; cada empenho tem
@@ -56,8 +56,46 @@ function ResumoEmpenhos({ resumo }) {
   );
 }
 
+// Quanto foi pago de fato, pelos totais oficiais do detalhe de cada empenho no Portal. Um
+// valor por mandato (exercício do empenho): o mandato mais recente em destaque, os anteriores
+// como secundários — nunca somados entre si.
+const intervalo = (anos) => (anos.length > 1 ? `${anos[0]}–${anos[anos.length - 1]}` : `${anos[0]}`);
+
+function ResumoExecucao({ execucao }) {
+  if (!execucao?.por_mandato?.length) return null;
+  const [atual, ...anteriores] = execucao.por_mandato;
+  const rotuloMandato = (m) => `mandato ${m.inicio}–${m.fim}`;
+  return (
+    <div style={{ marginBottom: '16px' }}>
+      <div className="document-row-meta" style={{ gap: '24px' }}>
+        <span>
+          Pago nos empenhos (ordinários, estimativos e globais) de {intervalo(atual.anos)} ({rotuloMandato(atual)}):{' '}
+          <strong style={{ color: 'var(--success)' }}>{formatMoney(atual.valor_pago)}</strong>
+        </span>
+        <span>
+          Liquidado: <strong>{formatMoney(atual.valor_liquidado)}</strong>
+        </span>
+      </div>
+      {anteriores.map((m) => (
+        <div key={m.mandato} className="document-row-meta" style={{ gap: '24px', color: 'var(--text-muted)' }}>
+          <span>
+            Pago nos empenhos de {intervalo(m.anos)} ({rotuloMandato(m)}): {formatMoney(m.valor_pago)}
+          </span>
+        </div>
+      ))}
+      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '6px 0 0' }}>
+        Totais oficiais conferidos no Portal em {execucao.n_com_execucao} de {execucao.n_empenhos} empenho
+        {execucao.n_empenhos !== 1 ? 's' : ''} (ordinários, estimativos e globais)
+        {execucao.conferido_em ? ` (dado mais antigo conferido em ${formatTimestampUtc(execucao.conferido_em)})` : ''}.
+        Pagamentos de anos seguintes (restos a pagar) entram no ano do empenho.
+      </p>
+    </div>
+  );
+}
+
 export default function EmpenhoSection({ empenhos: data }) {
   const resumo = data?.resumo || null;
+  const execucao = data?.execucao || null;
   const empenhos = data?.empenhos || [];
 
   const portalAside = <PortalLink label="Ver no Portal ↗" />;
@@ -79,10 +117,11 @@ export default function EmpenhoSection({ empenhos: data }) {
   return (
     <SectionBlock
       title="Empenhos e pagamentos"
-      description={`Fonte: Portal da Transparência (${HOST_PORTAL_TRANSPARENCIA}). Vinculados por modalidade e número do processo.`}
+      description={`Fonte: Portal da Transparência (${HOST_PORTAL_TRANSPARENCIA}). Vinculados pelo número do processo informado no Portal (na falta dele, pela modalidade).`}
       aside={portalAside}
     >
       <ResumoEmpenhos resumo={resumo} />
+      <ResumoExecucao execucao={execucao} />
       <div className="products-table">
         {empenhos.map((emp) => (
           <article key={emp.id} className="product-row">
@@ -122,6 +161,12 @@ export default function EmpenhoSection({ empenhos: data }) {
                 <span>Empenho</span>
                 <strong>{formatDate(emp.data_empenho) || '—'}</strong>
               </div>
+              {emp.execucao ? (
+                <div className="document-row-field">
+                  <span>Pago</span>
+                  <strong style={{ color: 'var(--success)' }}>{formatMoney(emp.execucao.pago)}</strong>
+                </div>
+              ) : null}
               {emp.data_liquidacao ? (
                 <div className="document-row-field">
                   <span>Liquidação</span>

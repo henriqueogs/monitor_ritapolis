@@ -19,6 +19,7 @@ const {
 } = require('./portal-transparencia-thread');
 const { upsertDespesa, getDespesaPorEmpenho } = require('../db/transparencia-repo');
 const { substituirItens } = require('../db/despesa-itens-repo');
+const { substituirMovimentos } = require('../db/despesa-movimentos-repo');
 const { csvConfereComRegistro } = require('./despesa-csv');
 
 // ponytail: delay fixo entre requisições — o fluxo faz várias por despesa
@@ -216,6 +217,7 @@ function montarRegistroDespesa({ item, exercicio, detalhe }) {
     licitacao: detalhe?.licitacao,
     modalidade: detalhe?.modalidade,
     itens: detalhe?.itens,
+    execucao: detalhe?.execucao,
   };
 }
 
@@ -294,9 +296,14 @@ async function coletarDespesasJanelaViaThread(
       if (row.jaConfere) {
         return 'unchanged';
       }
-      const resultado = upsertDespesa(row);
+      // Movimentos vão para tabela própria, não para dados_extras do empenho.
+      const { execucao, ...registro } = row;
+      const resultado = upsertDespesa(registro);
       if (row.itens?.length) {
         substituirItens(row.exercicio, row.empenho, row.itens);
+      }
+      if (execucao?.movimentos?.length) {
+        substituirMovimentos(row.exercicio, row.empenho, execucao);
       }
       return resultado;
     }

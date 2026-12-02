@@ -8,6 +8,7 @@ import ShareWhatsApp from '../../components/ShareWhatsApp';
 import BreadcrumbJsonLd from '../../components/BreadcrumbJsonLd';
 import LinhaDoTempoPagamento from './components/LinhaDoTempoPagamento';
 import EmpenhosRelacionados from './components/EmpenhosRelacionados';
+import ExecucaoEmpenho from './components/ExecucaoEmpenho';
 
 // Vazio de proposito: nao pre-renderiza nenhum id no build (evita bater na
 // API, que nao existe em CI). So DEFINIR generateStaticParams (mesmo vazio)
@@ -29,6 +30,7 @@ export async function generateMetadata({ params: paramsPromise }) {
 
 const STATUS_LABEL = {
   pago: { texto: 'Pago', cor: 'var(--success)' },
+  pago_parcial: { texto: 'Pago em parte', cor: 'var(--warning)' },
   liquidado_nao_pago: { texto: 'Liquidado, aguardando pagamento', cor: 'var(--warning)' },
   empenhado: { texto: 'Empenhado, ainda não pago', cor: 'var(--text-muted)' },
 };
@@ -47,6 +49,19 @@ function CampoOrcamentario({ rotulo, valor }) {
   );
 }
 
+// Data vinda dos lançamentos do Portal é a do ÚLTIMO lançamento; pagamento abaixo do
+// empenhado é sinalizado como parcial (fiscal-datas D5).
+function notasDaExecucao(empenho, execucao) {
+  if (!execucao) return {};
+  const notas = {};
+  if (!empenho.data_liquidacao && execucao.ultima_liquidacao) notas.data_liquidacao = '(última liquidação)';
+  if (!empenho.data_pagamento && execucao.ultimo_pagamento) notas.data_pagamento = '(último pagamento)';
+  if (execucao.pago > 0 && execucao.empenhado != null && execucao.pago < execucao.empenhado) {
+    notas.data_pagamento = `${notas.data_pagamento || ''} pago ${formatMoney(execucao.pago)} de ${formatMoney(execucao.empenhado)} empenhados`.trim();
+  }
+  return notas;
+}
+
 export default async function EmpenhoPage({ params: paramsPromise }) {
   const params = await paramsPromise;
   const dossie = await fetchEmpenho(params.id);
@@ -63,7 +78,7 @@ export default async function EmpenhoPage({ params: paramsPromise }) {
     );
   }
 
-  const { empenho, documento, relacionados } = dossie;
+  const { empenho, documento, relacionados, execucao } = dossie;
   const status = STATUS_LABEL[empenho.status_pagamento] || STATUS_LABEL.empenhado;
   const finalidadeHref = empenho.finalidade?.classe
     ? `/transparencia/finalidades/${empenho.finalidade.classe}`
@@ -191,8 +206,25 @@ export default async function EmpenhoPage({ params: paramsPromise }) {
         title="Do compromisso ao pagamento"
         description="Todo gasto público passa por três etapas. Aqui está onde este empenho se encontra."
       >
-        <LinhaDoTempoPagamento empenho={empenho} />
+        <LinhaDoTempoPagamento
+          empenho={{
+            ...empenho,
+            // Estimativo/global: datas só existem nos lançamentos lidos do Portal.
+            data_liquidacao: empenho.data_liquidacao || execucao?.ultima_liquidacao,
+            data_pagamento: empenho.data_pagamento || execucao?.ultimo_pagamento,
+          }}
+          notas={notasDaExecucao(empenho, execucao)}
+        />
       </SectionBlock>
+
+      {execucao?.movimentos?.length ? (
+        <SectionBlock
+          title="Quanto foi pago de fato"
+          description="Cada lançamento deste empenho no Portal da Transparência: reservas, anulações, liquidações e pagamentos."
+        >
+          <ExecucaoEmpenho execucao={execucao} portal={empenho.portal} />
+        </SectionBlock>
+      ) : null}
 
       {/* Classificação orçamentária */}
       <SectionBlock
@@ -214,7 +246,7 @@ export default async function EmpenhoPage({ params: paramsPromise }) {
       {documento && (
         <SectionBlock
           title="Licitação de origem"
-          description="Processo licitatório vinculado a este empenho por modalidade e número."
+          description="Processo vinculado a este empenho pelo número do processo informado no Portal (na falta dele, pela modalidade e número)."
         >
           <Link href={`/documento/${documento.id}`} style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent)' }}>
             {documento.titulo || `Documento #${documento.id}`}

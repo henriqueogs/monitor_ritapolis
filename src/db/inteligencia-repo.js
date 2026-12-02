@@ -52,7 +52,7 @@ function sanitizarVinculoDocumentoEmpenho(emp) {
   if (!emp?.documento_id) {
     return emp;
   }
-  if (vinculoDocumentoExato(emp.modalidade, emp.documento_titulo)) {
+  if (vinculoDocumentoExato(emp.modalidade, emp.documento_titulo, emp.licitacao_ref)) {
     return emp;
   }
   return {

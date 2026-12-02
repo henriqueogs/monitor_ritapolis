@@ -6,7 +6,10 @@ jest.mock('../db/transparencia-repo', () => ({
   getDespesasPorDocumento: jest.fn(),
 }));
 
+jest.mock('../db/despesa-movimentos-repo', () => ({ getExecucaoPorDespesas: jest.fn() }));
+
 const repo = require('../db/transparencia-repo');
+const { getExecucaoPorDespesas } = require('../db/despesa-movimentos-repo');
 const {
   getPainelTransparencia,
   getDespesasComPortal,
@@ -136,11 +139,33 @@ describe('painel-service', () => {
   describe('getDespesasDocumentoComPortal', () => {
     it('adiciona portal aos empenhos do documento', () => {
       repo.getDespesasPorDocumento.mockReturnValue([
-        { empenho: '02119-000', exercicio_orcamento: 2026, tipo: 'EO' },
+        { id: 1, empenho: '02119-000', exercicio_orcamento: 2026, tipo: 'EO' },
       ]);
+      getExecucaoPorDespesas.mockReturnValue(new Map());
       const out = getDespesasDocumentoComPortal(42);
       expect(repo.getDespesasPorDocumento).toHaveBeenCalledWith(42);
       expect(out[0].portal.especifico).toBe(true);
+      expect(out[0].execucao).toBeNull();
+    });
+
+    it('anexa os totais oficiais de execução de cada empenho', () => {
+      repo.getDespesasPorDocumento.mockReturnValue([
+        { id: 7, empenho: '04350-000', exercicio_orcamento: 2025, tipo: 'EE' },
+      ]);
+      getExecucaoPorDespesas.mockReturnValue(
+        new Map([[7, { valor_empenhado: 221280.17, valor_liquidado: 213549.93, valor_pago: 213549.93, ultimo_pagamento: '2025-12-17', atualizado_em: '2026-12-02 12:00:00' }]])
+      );
+
+      const [emp] = getDespesasDocumentoComPortal(42);
+
+      expect(getExecucaoPorDespesas).toHaveBeenCalledWith([7]);
+      expect(emp.execucao).toEqual({
+        empenhado: 221280.17,
+        liquidado: 213549.93,
+        pago: 213549.93,
+        ultimo_pagamento: '2025-12-17',
+        atualizado_em: '2026-12-02 12:00:00',
+      });
     });
   });
 });

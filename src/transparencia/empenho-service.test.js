@@ -7,9 +7,14 @@ jest.mock('../db/transparencia-agregados-repo', () => ({
 }));
 
 jest.mock('../db/credores-repo', () => ({ credorTemPerfil: jest.fn() }));
+jest.mock('../db/despesa-movimentos-repo', () => ({
+  getExecucao: jest.fn(),
+  listarMovimentos: jest.fn(),
+}));
 
 const repo = require('../db/transparencia-agregados-repo');
 const { credorTemPerfil } = require('../db/credores-repo');
+const movimentosRepo = require('../db/despesa-movimentos-repo');
 const { getEmpenhoDossie } = require('./empenho-service');
 
 const despesaBase = {
@@ -45,6 +50,69 @@ describe('empenho-service', () => {
     repo.getResumoRelacionados.mockReturnValue({ n: 2, valor_total: 50, exemplos: [] });
     repo.getResumoCategoriaAno.mockReturnValue({ n: 5, valor_total: 900, exemplos: [] });
     credorTemPerfil.mockReturnValue(true);
+    movimentosRepo.getExecucao.mockReturnValue(null);
+    movimentosRepo.listarMovimentos.mockReturnValue([]);
+  });
+
+  it('sem movimentos lidos, execucao é null', () => {
+    repo.getDespesaById.mockReturnValue(despesaBase);
+    expect(getEmpenhoDossie(42).execucao).toBeNull();
+  });
+
+  it('empenho estimativo sem datas no CSV usa os totais oficiais de execução', () => {
+    // Arrange — caso 04350/2025: o CSV não traz pagamento de estimativo; o detalhe traz.
+    repo.getDespesaById.mockReturnValue({
+      ...despesaBase,
+      tipo: 'EE',
+      data_liquidacao: null,
+      data_pagamento: null,
+    });
+    movimentosRepo.getExecucao.mockReturnValue({
+      despesa_id: 42,
+      valor_empenhado: 221280.17,
+      valor_liquidado: 213549.93,
+      valor_pago: 213549.93,
+      ultima_liquidacao: '2025-12-11',
+      ultimo_pagamento: '2025-12-17',
+      atualizado_em: '2026-12-02 12:00:00',
+    });
+    movimentosRepo.listarMovimentos.mockReturnValue([{ ordem: 1, tipo: 'EE' }]);
+
+    // Act
+    const dossie = getEmpenhoDossie(42);
+
+    // Assert — pago 213.549,93 de 221.280,17: pagamento parcial
+    expect(dossie.empenho.status_pagamento).toBe('pago_parcial');
+    expect(dossie.execucao).toEqual({
+      empenhado: 221280.17,
+      liquidado: 213549.93,
+      pago: 213549.93,
+      ultima_liquidacao: '2025-12-11',
+      ultimo_pagamento: '2025-12-17',
+      atualizado_em: '2026-12-02 12:00:00',
+      movimentos: [{ ordem: 1, tipo: 'EE' }],
+    });
+  });
+
+  it('pagamento abaixo do empenhado é pago_parcial, não pago', () => {
+    repo.getDespesaById.mockReturnValue({ ...despesaBase, tipo: 'EG' });
+    movimentosRepo.getExecucao.mockReturnValue({ valor_empenhado: 100000, valor_liquidado: 10000, valor_pago: 10000 });
+
+    expect(getEmpenhoDossie(42).empenho.status_pagamento).toBe('pago_parcial');
+  });
+
+  it('execução sem totais oficiais não sobrepõe as datas do CSV', () => {
+    repo.getDespesaById.mockReturnValue(despesaBase);
+    movimentosRepo.getExecucao.mockReturnValue({ valor_empenhado: null, valor_liquidado: null, valor_pago: null });
+
+    expect(getEmpenhoDossie(42).empenho.status_pagamento).toBe('pago');
+  });
+
+  it('execução sem pagamento nem liquidação mantém status empenhado', () => {
+    repo.getDespesaById.mockReturnValue(despesaBase);
+    movimentosRepo.getExecucao.mockReturnValue({ valor_empenhado: 52445.02, valor_liquidado: 0, valor_pago: 0 });
+
+    expect(getEmpenhoDossie(42).empenho.status_pagamento).toBe('empenhado');
   });
 
   it('marca credor_tem_perfil (link do credor só aparece quando o perfil existe)', () => {

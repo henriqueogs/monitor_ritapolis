@@ -368,6 +368,7 @@ function getCredorProfile(identificador) {
       td.empenho, td.data_empenho, td.valor, td.funcao, td.historico, td.tipo,
       td.exercicio_orcamento AS ano,
       td.modalidade,
+      td.licitacao_ref,
       d.titulo               AS documento_titulo,
       d.id                   AS documento_id
     FROM transparencia_despesas td
@@ -376,7 +377,7 @@ function getCredorProfile(identificador) {
     ORDER BY td.data_empenho DESC, td.valor DESC
     LIMIT 20
   `).all(chave).map((empenho) => {
-    if (empenho.documento_id && !vinculoDocumentoExato(empenho.modalidade, empenho.documento_titulo)) {
+    if (empenho.documento_id && !vinculoDocumentoExato(empenho.modalidade, empenho.documento_titulo, empenho.licitacao_ref)) {
       return { ...empenho, documento_id: null, documento_titulo: null };
     }
     return empenho;

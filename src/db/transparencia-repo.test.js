@@ -289,6 +289,45 @@ describe('transparencia-repo', () => {
       expect(mockConn.prepare('SELECT documento_id FROM transparencia_despesas').get().documento_id).toBe(674);
     });
 
+    it('com número de processo no empenho, liga ao processo e não à adesão homônima', () => {
+      // Caso real (Natal 2025): a modalidade do portal traz o número da ata do consórcio
+      // (Pregão 27/2025), que coincide com a Adesão 027/2025 de outro processo da Prefeitura.
+      const doc = (id, titulo) =>
+        mockConn.prepare(`
+          INSERT INTO documentos (id, fonte, tipo, numero, ano, titulo, url_origem)
+          VALUES (?, 'site_prefeitura', 'edital', ?, 2025, ?, 'https://example.invalid')
+        `).run(id, titulo.slice(9, 18), titulo);
+      doc(30, 'Processo 0118/2025 - Adesão nº 027/2025 - Aquisição de Van');
+      doc(32, 'Processo 0111/2025 - Adesão nº 023/2025 - Iluminação de Natal');
+      seedDespesa({
+        exercicio: 2025,
+        modalidade: 'Adesão a Registro de Preços - 00272025',
+        licitacaoRef: '00011125 / 0',
+      });
+
+      repo.crosswalkDespesasDocumentos();
+
+      expect(mockConn.prepare('SELECT documento_id FROM transparencia_despesas').get().documento_id).toBe(32);
+    });
+
+    it('com número de processo sem documento correspondente, não cai na modalidade', () => {
+      mockConn.prepare(`
+        INSERT INTO documentos (id, fonte, tipo, numero, ano, titulo, url_origem)
+        VALUES (30, 'site_prefeitura', 'edital', '0118/2025', 2025,
+                'Processo 0118/2025 - Adesão nº 027/2025 - Aquisição de Van', 'https://example.invalid')
+      `).run();
+      seedDespesa({
+        exercicio: 2025,
+        modalidade: 'Adesão a Registro de Preços - 00272025',
+        licitacaoRef: '00011125 / 0',
+        documentoId: 30,
+      });
+
+      repo.crosswalkDespesasDocumentos();
+
+      expect(mockConn.prepare('SELECT documento_id FROM transparencia_despesas').get().documento_id).toBeNull();
+    });
+
     it('remove vínculo legado quando nenhum documento tem a modalidade exata do empenho', () => {
       mockConn.prepare(`
         INSERT INTO documentos (id, fonte, tipo, numero, ano, titulo, url_origem)
@@ -641,6 +680,33 @@ describe('transparencia-repo - enriquecerDetalhesComEmpenhos nao inventa valor f
     seedDespesa({ ...A, valor: 100, documentoId: 1, modalidade: MOD });
     seedDespesa({ ...B, valor: 9000, documentoId: 1, modalidade: MOD, tipo: TIPO_EE });
     seedDespesa({ ...B, valor: 8000, documentoId: 1, modalidade: MOD, tipo: TIPO_OP });
+
+    repo.enriquecerDetalhesComEmpenhos();
+
+    expect(detalhe().vencedor_cnpj).toBe(A.credorCnpj);
+  });
+
+  it('limpa vencedor derivado de empenho quando o vínculo que o originou deixou de existir', () => {
+    // Arrange — vencedor gravado por um vínculo antigo; o empenho agora aponta para outro processo
+    mockConn.prepare(
+      `UPDATE licitacoes_detalhes SET vencedor_nome = 'EMPRESA A', vencedor_cnpj = ?,
+              origem = 'portal_transparencia', origem_detalhe = 'empenho_agregado'
+        WHERE documento_id = 1`
+    ).run(A.credorCnpj);
+
+    // Act
+    repo.enriquecerDetalhesComEmpenhos();
+
+    // Assert
+    expect(detalhe()).toMatchObject({ vencedor_cnpj: null, vencedor_nome: null });
+  });
+
+  it('não limpa vencedor que não veio de empenho (IA, contrato, PNCP)', () => {
+    mockConn.prepare(
+      `UPDATE licitacoes_detalhes SET vencedor_nome = 'EMPRESA A', vencedor_cnpj = ?,
+              origem = 'ia', origem_detalhe = 'resumo_ia'
+        WHERE documento_id = 1`
+    ).run(A.credorCnpj);
 
     repo.enriquecerDetalhesComEmpenhos();
 

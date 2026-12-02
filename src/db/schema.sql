@@ -399,6 +399,36 @@ CREATE TABLE IF NOT EXISTS transparencia_despesas_itens (
 CREATE INDEX IF NOT EXISTS idx_transp_despesas_itens_despesa ON transparencia_despesas_itens(despesa_id);
 CREATE INDEX IF NOT EXISTS idx_transp_despesas_itens_produto ON transparencia_despesas_itens(produto_codigo);
 
+-- Movimentos do empenho (tabela SUBEMPENHOS da página de detalhe): o empenho original,
+-- subempenhos com liquidação/pagamento (SE), anulações (AN) etc. Única fonte de pagamento dos
+-- empenhos estimativos/globais. Substituídos por inteiro a cada leitura do detalhe.
+CREATE TABLE IF NOT EXISTS transparencia_despesas_movimentos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  despesa_id INTEGER NOT NULL REFERENCES transparencia_despesas(id) ON DELETE CASCADE,
+  ordem INTEGER NOT NULL,
+  subempenho TEXT,
+  tipo TEXT,
+  data_empenho TEXT,
+  valor_empenhado REAL,
+  data_liquidacao TEXT,
+  valor_liquidado REAL,
+  data_pagamento TEXT,
+  valor_pago REAL
+);
+CREATE INDEX IF NOT EXISTS idx_transp_despesas_movimentos_despesa ON transparencia_despesas_movimentos(despesa_id);
+
+-- Totais oficiais ("Total Orçamentária") do detalhe. Não são a soma das linhas: no portal, a
+-- anulação de um valor já pago entra no total pago, mas não na coluna da linha.
+CREATE TABLE IF NOT EXISTS transparencia_despesas_execucao (
+  despesa_id INTEGER PRIMARY KEY REFERENCES transparencia_despesas(id) ON DELETE CASCADE,
+  valor_empenhado REAL,
+  valor_liquidado REAL,
+  valor_pago REAL,
+  ultima_liquidacao TEXT,
+  ultimo_pagamento TEXT,
+  atualizado_em TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS transparencia_despesas_classificacoes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   despesa_id INTEGER NOT NULL REFERENCES transparencia_despesas(id) ON DELETE CASCADE,

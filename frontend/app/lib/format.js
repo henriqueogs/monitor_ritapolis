@@ -73,10 +73,20 @@ export function labelStatus(value) {
 export function formatDate(value, fallback = 'Nao informada') {
   if (!value) return fallback;
   try {
-    return new Intl.DateTimeFormat('pt-BR').format(new Date(value));
+    // "AAAA-MM-DD" é lido como meia-noite UTC: formatar em UTC para não voltar um dia no Brasil.
+    const soData = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
+    return new Intl.DateTimeFormat('pt-BR', soData ? { timeZone: 'UTC' } : undefined).format(new Date(value));
   } catch {
     return value;
   }
+}
+
+// Timestamp do SQLite ("AAAA-MM-DD HH:MM:SS", CURRENT_TIMESTAMP em UTC) → data em Brasília.
+export function formatTimestampUtc(value, fallback = '') {
+  if (!value) return fallback;
+  const data = new Date(`${String(value).replace(' ', 'T')}Z`);
+  if (Number.isNaN(data.getTime())) return fallback;
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(data);
 }
 
 export function formatMoney(value, fallback = 'Nao informado') {

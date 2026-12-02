@@ -93,6 +93,16 @@ diagnóstico N0 em [`docs/NA_LUPA_V4_N0_DIAGNOSTICO_2026-10-29.md`](docs/NA_LUPA
   (`transparencia_despesas_itens`); backfill 2025+ aplicado (957 empenhos com
   modalidade, 5.316 itens em 1.187 empenhos, 0 falhas). Script:
   `scripts/backfill-licitacao-modalidade.js` (dry-run; `--apply`; `--itens`).
+- **Execução dos empenhos (dez/2026):** o detalhe do portal traz a tabela SUBEMPENHOS
+  (anulações, liquidações e pagamentos, inclusive de EE/EG, que o CSV não traz) e o
+  "Total Orçamentária" oficial — que NÃO é a soma das linhas. Gravados em
+  `transparencia_despesas_movimentos` e `transparencia_despesas_execucao`; o coletor grava
+  a cada empenho novo/alterado e `--detalhe-ano <ano> [--cnpj X] --apply` relê o exercício
+  inteiro (pagamento chega depois) e refaz o vínculo. Próximo passo: agendar a releitura.
+- **Vínculo empenho→processo:** `licitacao_ref` "00011125 / 0" = processo 111/2025 e manda
+  sobre a modalidade (em adesão, a modalidade traz o número da ata do órgão gerenciador e
+  casava com outra adesão da Prefeitura). Simulação em produção: 120 vínculos corrigidos,
+  4 removidos, 41 novos; o histórico do empenho, quando cita o processo, confirma o código.
 - **Vertente de diárias (#249–#250):** só agregada (LGPD). Crescimento compara a janela
   01/04 em diante contra o mesmo período do ano anterior, no mesmo mandato, porque a
   Lei 1.696/2025 (Decretos 73/74, 31/03/2025) trocou o regime; separa quantidade de
