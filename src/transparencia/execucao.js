@@ -17,7 +17,7 @@ const centavos = valor => Math.round(valor * CENTAVOS) / CENTAVOS;
 
 function resumirExecucao(empenhos, { anoAtual } = {}) {
   const lista = empenhos.filter(e => RE_EMPENHO.test(String(e.tipo || '')));
-  const conferidos = lista.filter(e => e.execucao?.pago != null);
+  const conferidos = lista.filter(e => typeof e.execucao?.pago === 'number');
   if (!conferidos.length) {
     return null;
   }

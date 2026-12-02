@@ -39,9 +39,9 @@ function execucaoDoEmpenho(id) {
 
 function statusPagamento(despesa, execucao) {
   // Só os totais oficiais decidem; execução sem total pago cai nas datas do CSV.
-  if (execucao?.pago != null) {
+  if (typeof execucao?.pago === 'number') {
     if (execucao.pago > 0) {
-      return execucao.empenhado != null && execucao.pago < execucao.empenhado
+      return typeof execucao.empenhado === 'number' && execucao.pago < execucao.empenhado
         ? STATUS_PAGAMENTO.PAGO_PARCIAL
         : STATUS_PAGAMENTO.PAGO;
     }

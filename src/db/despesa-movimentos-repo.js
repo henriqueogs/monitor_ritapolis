@@ -73,7 +73,7 @@ function substituirMovimentos(exercicio, empenho, { movimentos = [], totais = nu
       );
     }
     // Sem a linha oficial de totais não há execução conferida: nada de total nulo gravado.
-    if (totais?.pago != null) {
+    if (typeof totais?.pago === 'number') {
       gravarExecucao(despesa.id, movimentos, totais);
     } else {
       db.prepare('DELETE FROM transparencia_despesas_execucao WHERE despesa_id = ?').run(despesa.id);
