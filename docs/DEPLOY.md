@@ -185,8 +185,8 @@ ssh oracle-vm "cd /opt/monitor-ritapolis && node scripts/aplicar-ocr-exportado.j
 ssh oracle-vm "cd /opt/monitor-ritapolis && node scripts/aplicar-ocr-exportado.js /tmp/arquivo.json --apply"
 ```
 
-Depois de aplicado, apague o JSON de `/tmp` e o registro some do aviso quando a próxima revisão
-(`next_check_at`) não encontrar mais o arquivo acima do teto ou quando o documento tiver texto.
+Depois de aplicado, apague o JSON de `/tmp`. O `--apply` também apaga o registro da URL em
+`pipeline_file_limits`, e o arquivo sai do aviso `arquivos_grandes_processar_localmente`.
 
 ## Disjuntor de uso do R2
 
