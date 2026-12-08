@@ -39,7 +39,7 @@ Adicionar `--apply` somente depois de conferir a prévia. A aplicação:
 
 - exige guard do R2 liberado e confirmação de backup com menos de 24 h;
 - revalida hash/contrato; não retoma tarefa com fonte alterada ou substituição;
-- aceita apenas timeout em resumo/itens, JSON inválido em resumo e HTTP 403
+- aceita apenas timeout em resumo/itens, JSON inválido ou limite do provedor (429) em resumo e HTTP 403
   na coleta PNCP (com nova consulta prévia à origem);
 - preserva identidade, checkpoints, prioridade, classificação histórica e
   tentativas; não concede mais orçamento nem altera o limite diário;
