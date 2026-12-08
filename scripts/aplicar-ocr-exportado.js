@@ -5,7 +5,8 @@
  * (feito numa máquina com recursos) no banco deste ambiente — pensado para
  * rodar na VM. Casa por url_pdf (os ids do snapshot de origem NÃO valem aqui);
  * cada linha é revalidada: ainda 'imagem' e sem texto. Nada é sobrescrito. Mesmo caminho de gravação do
- * pipeline (saveDocumento), procedência dados_extras.texto_origem='ocr'.
+ * pipeline (saveDocumento), procedência dados_extras.texto_origem='ocr'. Ao aplicar, apaga o
+ * registro de arquivo grande (pipeline_file_limits) da URL, que sai do aviso de saúde.
  *
  *   node scripts/aplicar-ocr-exportado.js ocr.json          # dry-run
  *   node scripts/aplicar-ocr-exportado.js ocr.json --apply
@@ -18,6 +19,7 @@ const { setupDatabase } = require('../src/db/setup');
 const { db, getDocumentoById, saveDocumento } = require('../src/db');
 const { motivoRecusaImportacao, escolherPorUrl } = require('../src/utils/ocr-lote');
 const { resumirTextoLimpo } = require('../src/utils/text');
+const { createFilePolicy } = require('../src/pipeline/file-policy');
 
 function aplicar(item, doc) {
   saveDocumento({
@@ -36,6 +38,8 @@ function aplicar(item, doc) {
       },
     },
   });
+  // Com texto, o coletor não baixa mais o arquivo: só aqui o aviso de "arquivo grande" sai.
+  createFilePolicy(db).clear(item.url_pdf);
 }
 
 function main() {
