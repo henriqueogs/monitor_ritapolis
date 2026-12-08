@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const { classifyAiError } = require('../ai/classificar-erro-ia');
 
 const CATEGORIA_CONTRATO_REJEITADO = 'contrato_rejeitado';
+const CATEGORIA_LIMITE_PROVIDER = 'limite_provider';
 // Categorias que `listarCandidatos` aceita: só as que `recoverable` retoma por categoria.
 const CATEGORIA_REVISAO_FONTE = 'revisao_fonte';
 const ERRO_GATE_OCR = 'texto_baixa_qualidade_ocr';
@@ -27,8 +28,9 @@ function recoverable(job) {
   if (job.kind === 'items') { return timeout || categoria === CATEGORIA_CONTRATO_REJEITADO; }
   // Gate de OCR corrigido (linha de assinatura não é lixo): o mesmo texto pode ser reavaliado.
   if (job.kind === 'anexo-summary') { return job.error === ERRO_GATE_OCR; }
-  return job.kind === 'summary' &&
-    (timeout || /Resposta da IA nao retornou JSON valido/.test(job.error || ''));
+  // 429 do provedor: a cota esgotou, a fonte não mudou (resumo 66440, 03/12/2026).
+  return job.kind === 'summary' && (timeout || categoria === CATEGORIA_LIMITE_PROVIDER ||
+    /Resposta da IA nao retornou JSON valido/.test(job.error || ''));
 }
 
 // Falhas mais recentes de cada etapa/entidade na categoria pedida, ainda sem retomada manual.

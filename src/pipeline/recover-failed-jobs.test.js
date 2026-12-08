@@ -223,3 +223,26 @@ describe('backup interrompido', () => {
       .toEqual([{ id: espaco.id, reason: 'not_recoverable' }]);
   });
 });
+
+describe('recoverable — limite do provedor (429)', () => {
+  it('libera resumo parado por 429 do provedor: a fonte não mudou, só a cota', () => {
+    // Arrange
+    const resumo = failed({ kind: 'summary', entity: '601', attempts: 3,
+      error: '429 Too Many Requests: rate limit exceeded' });
+
+    // Act
+    const report = recoverFailedJobs(db, { ...options([resumo.id]), allowExhausted: true, apply: true });
+
+    // Assert
+    expect(report.blocked).toEqual([]);
+    expect(q.get(resumo.id)).toMatchObject({ status: 'pending', attempts: 3 });
+    expect(q.meta(`manual_recovery:${resumo.id}`)).toMatchObject({ category: 'limite_provider' });
+  });
+
+  it('não estende o 429 para outras etapas', () => {
+    const itens = failed({ kind: 'items', entity: '602', attempts: 1, error: '429 Too Many Requests' });
+
+    expect(recoverFailedJobs(db, options([itens.id])).blocked)
+      .toEqual([{ id: itens.id, reason: 'not_recoverable' }]);
+  });
+});
