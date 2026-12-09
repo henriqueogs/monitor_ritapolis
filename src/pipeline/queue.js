@@ -278,7 +278,10 @@ function createQueue(
         .get(iso).at,
       failures: db
         .prepare(
-          `SELECT id, kind, entity, attempts, error, finished_at FROM pipeline_jobs p
+          `SELECT id, kind, entity, attempts, error, finished_at,
+            EXISTS (SELECT 1 FROM pipeline_meta m WHERE m.key = 'manual_recovery:' || p.id)
+              AS retomada_manual
+          FROM pipeline_jobs p
           WHERE status = 'failed' AND NOT EXISTS (
             SELECT 1 FROM pipeline_jobs newer WHERE newer.kind=p.kind AND newer.entity=p.entity
               AND newer.id>p.id AND newer.status IN ('pending','running','ok','failed')
