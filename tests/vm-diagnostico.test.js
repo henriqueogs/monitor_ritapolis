@@ -91,6 +91,9 @@ function runDiag(
     '{"level":"error","message":"falha em GET /api/credores/pf-ana-lima de [2804:14c::1]:443 Basic dXNlcjpzZW5oYQ== chave a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8123456a1b2c3d4e5f6a7b8c9d0e1f2","meta":{"message":"meta aninhado nao sai"},"timestamp":"2026-10-18T11:46:00.000Z"}',
     '{"level":"warn","message":"Chunk de resumo IA falhou; reprocessando em subchunks menores","erro":"Request timed out after 120000ms em 10.0.0.9","timestamp":"2026-10-18T11:47:00.000Z"}',
     '{"level":"warn","message":"Pipeline: tarefa falhou","id":42,"kind":"summary","error":"429 Too Many Requests key nvapi-Zz9","timestamp":"2026-10-18T11:48:00.000Z"}',
+    '{"level":"info","message":"Documento sera resumido em chunks","caracteres":184321,"chunks":31,"timestamp":"2026-10-18T11:41:00.000Z"}',
+    '{"level":"info","message":"Payload de consolidacao preparado","chunks":31,"caracteresPayload":52000,"timestamp":"2026-10-18T11:42:00.000Z"}',
+    '{"level":"error","message":"Falha ao resumir documento com IA","documentoId":2544,"erro":"Request timed out em 10.0.0.7","timestamp":"2026-10-18T11:43:00.000Z"}',
     '{"level":"info","message":"fora da janela","timestamp":"2026-10-18T09:00:00.000Z"}',
   ].join('\n'));
   // Disco: banco, cópia confirmada e uma sobra pending de backup interrompido.
@@ -127,7 +130,7 @@ describe('vm-diagnostico.sh', () => {
     expect(r.stdout).toContain('restarts_agendados_na_janela: 1');
     expect(r.stdout).toMatch(/caddy_erros_na_janela: 1/);
     expect(r.stdout).toContain('connection refused');
-    expect(r.stdout).toMatch(/app_log_por_nivel: .*error=2.*warn=3/);
+    expect(r.stdout).toMatch(/app_log_por_nivel: .*error=3.*info=2.*warn=3/);
     expect(r.stdout).not.toContain('fora da janela');
     expect(r.calls).toContain('--since 2026-10-18 11:40');
   });
@@ -155,6 +158,16 @@ describe('vm-diagnostico.sh', () => {
     expect(r.stdout).not.toContain('/api/credores');
     expect(r.stdout).not.toMatch(/pf-ana-lima|2804:14c|dXNlcjpzZW5oYQ|a1b2c3d4e5f6a7b8c9d0e1f2/);
     expect(r.stdout).not.toContain('meta aninhado');
+  });
+
+  it('mostra a fase do resumo IA (tamanho, chunks, documento) sem o texto do erro', () => {
+    const r = runDiag('2026-10-18T11:40 2026-10-18T11:50');
+    const secao = r.stdout.split('== resumo_ia')[1] || '';
+
+    expect(secao).toContain('Documento sera resumido em chunks caracteres=184k chunks=31');
+    expect(secao).toContain('Payload de consolidacao preparado chunks=31 caracteresPayload=52k');
+    expect(secao).toContain('Falha ao resumir documento com IA documentoId=2544');
+    expect(secao).not.toMatch(/timed out|10\.0\.0\.7/);
   });
 
   it('conta falhas de IA por categoria do erro, sem o texto do erro', () => {

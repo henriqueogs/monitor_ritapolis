@@ -233,12 +233,19 @@ APP_LOG_FILTRO='
     if (!detalhe) return "sem_detalhe";
     return classificar ? classificar(typeof detalhe === "string" ? detalhe : JSON.stringify(detalhe)) : "indisponivel";
   };
-  const niveis = {}; const msgs = [];
+  const niveis = {}; const msgs = []; const etapas = [];
+  // Fase do resumo IA (chunk, consolidacao, falha): so campos numericos e o id do documento.
+  const numeros = (r) => Object.entries(r)
+    .filter(([k, v]) => typeof v === "number" || k === "documentoId")
+    .map(([k, v]) => k + "=" + (/caracter/i.test(k) ? Math.round(v / 1000) + "k" : v)).join(" ");
   for (const linha of require("fs").readFileSync(0, "utf8").split("\n")) {
     let r; try { r = JSON.parse(linha); } catch { continue; }
     const ts = String(r.timestamp || "").slice(0, 16);
     if (!ts || ts < ini || ts > fim) continue;
     niveis[r.level] = (niveis[r.level] || 0) + 1;
+    if (typeof r.message === "string" && /resum|chunk|consolid/i.test(r.message)) {
+      etapas.push(r.timestamp.slice(11, 19) + " " + r.message.replace(/\s+/g, " ") + " " + numeros(r));
+    }
     if ((r.level === "error" || r.level === "warn") && typeof r.message === "string") {
       msgs.push(categoria(r) + " | " + r.message.replace(/\s+/g, " "));
     }
@@ -246,11 +253,14 @@ APP_LOG_FILTRO='
   const resumo = Object.keys(niveis).sort().map((k) => k + "=" + niveis[k]).join(" ");
   console.log("app_log_por_nivel: " + (resumo || "nenhuma linha"));
   for (const m of msgs) console.log("MSG\t" + m);
+  for (const e of etapas.slice(-25)) console.log("RES\t" + e);
 '
 saida_app=$(node -e "$APP_LOG_FILTRO" "$LOG_SINCE" "$LOG_UNTIL" "$APP_DIR" < "$APP_DIR/logs/app.log" 2>/dev/null) ||
   saida_app='app_log_por_nivel: indisponivel'
-printf '%s\n' "$saida_app" | grep -v $'^MSG\t'
+printf '%s\n' "$saida_app" | grep -v $'^MSG\t' | grep -v $'^RES\t'
 printf '%s\n' "$saida_app" | grep $'^MSG\t' | cut -f2- | top_mensagens
+echo '== resumo_ia (ultimas etapas na janela)'
+printf '%s\n' "$saida_app" | grep $'^RES\t' | cut -f2- | sanear || true
 
 # Seções sem ocorrência (grep sem match) não são falha do diagnóstico.
 exit 0
