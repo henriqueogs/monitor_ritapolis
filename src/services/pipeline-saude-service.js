@@ -19,6 +19,20 @@ const CATEGORIAS_REVISAO = new Set(['limite_tamanho', 'revisao_fonte', 'contrato
 const LIMITE_HISTORICO_PADRAO = 10; // docs/dia; acima disso há força-tarefa ligada
 const JANELA_RECENTES_DIAS = 30;
 const DIA_MS = 24 * 60 * 60 * 1000;
+// Etapas cuja entity é o id público do documento (coleta/backup usam nome de fonte ou data).
+const ETAPAS_DE_DOCUMENTO = new Set(['summary', 'items', 'extract', 'anexo-summary']);
+
+// Sem o texto do erro (pode trazer segredo); documento e retomada bastam para agir na VM.
+function descreverFalha(f) {
+  return {
+    id: f.id,
+    kind: f.kind,
+    categoria: classifyAiError(f.error),
+    ...(ETAPAS_DE_DOCUMENTO.has(f.kind) ? { documento_id: Number(f.entity) } : {}),
+    tentativas: f.attempts,
+    retomada_manual: Boolean(f.retomada_manual),
+  };
+}
 
 function dataIso(date) {
   return date.toISOString().slice(0, 10);
@@ -144,11 +158,7 @@ function getSaudePipeline({ agora = new Date() } = {}) {
               aguardando_revisao: revisao,
               failure_counts: failureCounts,
               safety: { paused: state.safety.paused, reason: state.safety.reason },
-              failures: state.failures.map(f => ({
-                id: f.id,
-                kind: f.kind,
-                categoria: classifyAiError(f.error),
-              })),
+              failures: state.failures.map(descreverFalha),
             };
           })(),
         }

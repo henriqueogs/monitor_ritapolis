@@ -476,3 +476,19 @@ test('lease das demais tarefas continua em 11 minutos', () => {
 
   expect(Date.parse(job.lease_until) - now.getTime()).toBe(11 * 60000);
 });
+
+test('falha listada diz se já teve a retomada manual única', () => {
+  // Arrange
+  const job = q.enqueue({ ...task, entity: 66 }, now);
+  q.claim(now);
+  q.finish(job.id, { error: 'Request timed out.' }, now);
+  const antes = q.status().failures[0].retomada_manual;
+  q.setMeta(`manual_recovery:${job.id}`, { reason: 'teste' });
+
+  // Act
+  const depois = q.status().failures[0].retomada_manual;
+
+  // Assert
+  expect(antes).toBe(0);
+  expect(depois).toBe(1);
+});

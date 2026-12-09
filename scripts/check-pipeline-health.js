@@ -31,7 +31,10 @@ function main(raw) {
       console.log(`falhas_por_categoria: ${p.failure_counts.map(f => `${f.categoria}=${f.total}`).join(' ')}`);
     }
     for (const f of p.failures) {
-      console.log(`  falha id=${f.id} etapa=${f.kind} categoria=${f.categoria}`);
+      console.log(`  falha id=${f.id} etapa=${f.kind} categoria=${f.categoria}` +
+        (f.documento_id ? ` documento=${f.documento_id}` : '') +
+        (f.tentativas !== undefined ? ` tentativas=${f.tentativas}` : '') +
+        (f.retomada_manual ? ' ja_retomada' : ''));
     }
   }
   // Arquivo acima do teto de download: só a URL; o processamento é local (docs/DEPLOY.md).

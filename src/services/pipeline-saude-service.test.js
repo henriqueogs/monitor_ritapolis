@@ -270,4 +270,28 @@ describe('pipeline-saude-service: campanha historica', () => {
     expect(s.status).toBe('alerta');
     expect(JSON.stringify(s)).not.toContain('key=abc');
   });
+  it('falha de documento mostra o documento, as tentativas e se já houve retomada manual', () => {
+    // Arrange
+    const pipeline = require('../pipeline/coordinator');
+    pipeline.enabled.mockReturnValue(true);
+    pipeline.status.mockReturnValue({
+      active: null, counts: [], oldest_pending: null, oldest_pending_recent: null,
+      safety: { paused: false },
+      failures: [
+        { id: 9, kind: 'summary', entity: '2462', attempts: 4, retomada_manual: 1,
+          error: 'Request timed out.' },
+        { id: 8, kind: 'collection', entity: 'pncp', attempts: 1, retomada_manual: 0,
+          error: 'PNCP HTTP 403' },
+      ],
+    });
+
+    // Act
+    const [resumo, coleta] = getSaudePipeline({ agora: AGORA }).pipeline.failures;
+
+    // Assert
+    expect(resumo).toEqual({ id: 9, kind: 'summary', categoria: 'timeout', documento_id: 2462,
+      tentativas: 4, retomada_manual: true });
+    expect(coleta).toEqual(expect.objectContaining({ id: 8, retomada_manual: false }));
+    expect(coleta).not.toHaveProperty('documento_id');
+  });
 });
