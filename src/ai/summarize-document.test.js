@@ -266,3 +266,32 @@ describe('resumo fora do contrato (tarefa 25227)', () => {
     expect(provider.generateJson).toHaveBeenCalledTimes(3);
   });
 });
+
+test('trecho no tamanho mínimo que estoura o tempo é dividido mais uma vez em vez de derrubar o documento', async () => {
+  // Arrange: documento 2544 (09/12/2026) — subchunk de 3 mil caracteres travou 180 s.
+  const previous = {
+    aiMaxCharsDirect: config.aiMaxCharsDirect,
+    aiChunkSizeChars: config.aiChunkSizeChars,
+    aiMinChunkSizeChars: config.aiMinChunkSizeChars,
+    aiRetryMax: config.aiRetryMax,
+  };
+  Object.assign(config, {
+    aiMaxCharsDirect: 100, aiChunkSizeChars: 3000, aiMinChunkSizeChars: 3000, aiRetryMax: 0,
+  });
+  api.getDocumentoById.mockReturnValue({
+    id: 7, titulo: 'Lei', texto_completo: 'Texto oficial municipal. '.repeat(120),
+  });
+  provider.generateJson.mockRejectedValueOnce(new Error('Request timed out'));
+  try {
+    // Act
+    await summarizeDocument(7, { provider, progress: createProgress(db, 'piso') });
+
+    // Assert
+    const tamanhos = provider.generateJson.mock.calls.map(([r]) => r.prompt.length);
+    expect(api.saveResumoAi).toHaveBeenCalledTimes(1);
+    expect(provider.generateJson.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...tamanhos)).toBeLessThan(tamanhos[0]);
+  } finally {
+    Object.assign(config, previous);
+  }
+});

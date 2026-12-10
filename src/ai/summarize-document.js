@@ -64,10 +64,16 @@ function getMinChunkSizeChars() {
   return Math.max(1500, Math.min(configuredMin, configuredChunk));
 }
 
+// Último recurso abaixo do mínimo configurado: um trecho de 3 mil caracteres do documento 2544
+// (lista de bens de leilão) travou a IA por 180 s e derrubava o documento inteiro (09/12/2026).
+const PISO_SUBCHUNK_CHARS = 1500;
+
 function getFallbackChunkSize({ currentSize, textLength }) {
   const minChunkSize = getMinChunkSizeChars();
   const safeCurrentSize = Math.min(Number(currentSize || textLength), textLength);
-  return Math.max(minChunkSize, Math.floor(safeCurrentSize / 2));
+  // Acima do mínimo, a regra de sempre (subdivisões já salvas continuam reproduzíveis).
+  const piso = textLength > minChunkSize ? minChunkSize : PISO_SUBCHUNK_CHARS;
+  return Math.max(piso, Math.floor(safeCurrentSize / 2));
 }
 
 function getFallbackOverlap(chunkSizeChars) {
@@ -436,7 +442,6 @@ async function summarizeChunkWithFallback({
   chunkSizeChars,
   progress,
 }) {
-  const minChunkSizeChars = getMinChunkSizeChars();
   const prompt = buildDocumentSummaryPrompt({ texto, contratoVersao });
   const step = `summary:${buildTextoHash(
     JSON.stringify([
@@ -497,7 +502,7 @@ async function summarizeChunkWithFallback({
 
     if (
       (error && !isRetriableAiError(error)) ||
-      texto.length <= minChunkSizeChars ||
+      texto.length <= PISO_SUBCHUNK_CHARS ||
       fallbackChunkSize >= texto.length
     ) {
       throw error || new Error('Subdivisao salva excede os limites atuais');
