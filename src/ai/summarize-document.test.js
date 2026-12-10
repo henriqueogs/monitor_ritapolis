@@ -295,3 +295,35 @@ test('trecho no tamanho mínimo que estoura o tempo é dividido mais uma vez em 
     Object.assign(config, previous);
   }
 });
+
+test('chunk subdividido vira um só parcial: subdivisões não estouram o limite de chunks do documento', async () => {
+  // Arrange: documento 2581 (10/12/2026) — 29 chunks + subdivisões passaram de 40 parciais.
+  const previous = {
+    aiMaxCharsDirect: config.aiMaxCharsDirect,
+    aiChunkSizeChars: config.aiChunkSizeChars,
+    aiMinChunkSizeChars: config.aiMinChunkSizeChars,
+    aiMaxChunksPerDocument: config.aiMaxChunksPerDocument,
+    aiRetryMax: config.aiRetryMax,
+  };
+  Object.assign(config, {
+    aiMaxCharsDirect: 100, aiChunkSizeChars: 3000, aiMinChunkSizeChars: 3000,
+    aiMaxChunksPerDocument: 2, aiRetryMax: 0,
+  });
+  api.getDocumentoById.mockReturnValue({
+    id: 7, titulo: 'Lei', texto_completo: 'Texto oficial municipal. '.repeat(240),
+  });
+  provider.generateJson.mockRejectedValueOnce(new Error('Request timed out'));
+  try {
+    // Act
+    await summarizeDocument(7, { provider, progress: createProgress(db, 'limite') });
+
+    // Assert
+    const consolidacao = provider.generateJson.mock.calls.at(-1)[0].prompt;
+    expect(api.saveResumoAi).toHaveBeenCalledTimes(1);
+    expect(consolidacao).toContain('"chunk_indice":"1"');
+    expect(consolidacao).toContain('"chunk_indice":"2"');
+    expect(consolidacao).not.toContain('"chunk_indice":"1.1"');
+  } finally {
+    Object.assign(config, previous);
+  }
+});

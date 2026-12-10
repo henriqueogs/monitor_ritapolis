@@ -562,6 +562,14 @@ async function summarizeChunkWithFallback({
   }
 }
 
+// Um chunk subdividido vira um parcial só (merge determinístico, sem chamada de IA): o
+// limite de parciais e o payload da consolidação continuam proporcionais aos chunks do
+// documento. O 2581 (29 chunks) passou de 40 parciais pelas subdivisões em 10/12/2026.
+function unirParciaisDoChunk(partials, chunkIndice) {
+  if (partials.length === 1) { return partials[0]; }
+  return { chunk_indice: chunkIndice, resumo: mergePartialSummaries(partials) };
+}
+
 function ensurePartialSummaryLimit(total) {
   if (total > config.aiMaxChunksPerDocument) {
     throw new Error(
@@ -609,7 +617,7 @@ async function generateChunkedSummary({
       progress,
     });
 
-    partialSummaries.push(...partials);
+    partialSummaries.push(unirParciaisDoChunk(partials, String(index + 1)));
     ensurePartialSummaryLimit(partialSummaries.length);
   }
 
