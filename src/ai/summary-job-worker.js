@@ -12,7 +12,9 @@ const { summarizeDocument } = require('./summarize-document');
 
 let workerRunning = false;
 
-async function processJob(job) {
+// Pelo pipeline (legacy-summary, botão do admin) vem `progress`: retoma chunks salvos e
+// devolve a tarefa ao fim da fatia de tempo, como o worker de anexos.
+async function processJob(job, { progress } = {}) {
   const lockedJob = markResumoAiJobProcessing(job.id);
   if (!lockedJob || lockedJob.status !== 'processando') {
     return;
@@ -27,6 +29,7 @@ async function processJob(job) {
 
     const result = await summarizeDocument(lockedJob.documento_id, {
       force: lockedJob.force,
+      progress,
     });
     const resumoAi = getResumoAiByDocumentoHash(
       lockedJob.documento_id,
@@ -59,12 +62,18 @@ async function processJob(job) {
       }
     }
   } catch (error) {
+    if (error.code === 'PIPELINE_YIELD') {
+      throw error;
+    }
     finishResumoAiJobError(lockedJob.id, error.message);
     logger.error('Job de resumo IA falhou', {
       jobId: lockedJob.id,
       documentoId: lockedJob.documento_id,
       erro: error.message,
     });
+    if (progress) {
+      throw error;
+    }
   }
 }
 
