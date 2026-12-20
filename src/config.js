@@ -124,7 +124,15 @@ module.exports = {
   // nemotron-nano-3-30b, kimi-k2.6, mistral-large(-2), llama-3.1-nemotron-70b/51b/ultra-253b,
   // nemotron-4-340b. gpt-oss-20b responde 200 mas so com `reasoning` (quebra o parser). Os dois
   // melhores levam ~94-107s no documento de 10k, perto do timeout de 120s (subiu para 180s em 22/10).
-  nvidiaModel: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
+  // 20/12/2026: a função hospedada do nemotron-3-ultra degradou na NVIDIA
+  // (HTTP 400 "DEGRADED function cannot be invoked", relatos públicos em
+  // 19-20/12; último resumo ok em produção em 10/12 e falhas rápidas em
+  // massa de anexo-summary/items/integrated a partir de 19/12). Padrão passa
+  // ao segundo colocado do teste de 20/10, nemotron-3.5-super-vl-120b-a12b
+  // (3/3 válidos), que é também o substituto recomendado para o ultra.
+  // Se a VM tiver NVIDIA_MODEL no .env, ele continua tendo precedência:
+  // nesse caso trocar lá também (ou remover a linha) e reiniciar o serviço.
+  nvidiaModel: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b',
   // Override opcional: modelo mais forte só para a investigação de
   // descobertas (menor volume, mais exige julgamento) — sem mexer no modelo
   // padrão usado por resumo/leitura simples/anexo. Vazio = usa nvidiaModel.

@@ -13,6 +13,21 @@ describe('classificar-erro-ia', () => {
       expect(classifyAiError('fetch failed: ECONNRESET')).toBe('rede');
     });
 
+    it('reconhece função NVIDIA degradada ou sem acesso na conta', () => {
+      // 19-20/12/2026: nemotron-3-ultra hospedado respondeu assim e tudo
+      // caía em "outro", escondendo que o problema era o modelo.
+      expect(
+        classifyAiError("400 Function id '948fe171': DEGRADED function cannot be invoked")
+      ).toBe('modelo_indisponivel');
+      expect(classifyAiError('503 no JetStream ack within 5000 ms')).toBe(
+        'modelo_indisponivel'
+      );
+      expect(
+        classifyAiError("404 Function 'f2a67874': Not found for account 'abc'")
+      ).toBe('modelo_indisponivel');
+      expect(classifyAiError('NVIDIA_API_KEY nao configurada no .env')).toBe('credencial');
+    });
+
     it('devolve sem_erro para vazio e outro para o desconhecido', () => {
       expect(classifyAiError('')).toBe('sem_erro');
       expect(classifyAiError('algo inesperado')).toBe('outro');
