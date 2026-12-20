@@ -28,10 +28,10 @@ function carregarConfig(env) {
 }
 
 describe('modelo de IA padrão (config.nvidiaModel)', () => {
-  it('sem NVIDIA_MODEL, usa nemotron-3-ultra (o nemotron-3-super perdeu acesso em 20/10/2026)', () => {
+  it('sem NVIDIA_MODEL, usa nemotron-3.5-super-vl (a função do nemotron-3-ultra degradou em 19-20/12/2026)', () => {
     const c = carregarConfig({ NVIDIA_MODEL: undefined });
 
-    expect(c.nvidiaModel).toBe('nvidia/nemotron-3-ultra-550b-a55b');
+    expect(c.nvidiaModel).toBe('nvidia/nemotron-3.5-super-vl-120b-a12b');
   });
 
   it('NVIDIA_MODEL do ambiente continua tendo precedência', () => {

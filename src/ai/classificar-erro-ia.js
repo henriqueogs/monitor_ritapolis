@@ -25,7 +25,17 @@ function classifyAiError(error) {
   }
   // Catálogo NVIDIA NIM aposenta modelos gratuitos sem aviso (410 "end of
   // life" ou 404 do modelo) — já derrubou o resumo 2x (ver config.nvidiaModel).
-  if (/\b410\b|end of life|model[^\n]{0,80}not found|not found[^\n]{0,40}model/i.test(message)) {
+  // A função hospedada também pode ficar indisponível sem aposentar o modelo:
+  // em 19-20/12/2026 o nemotron-3-ultra respondeu HTTP 400 "DEGRADED function
+  // cannot be invoked" (antes 503 "no JetStream ack"), e a SDK esconde o corpo
+  // atrás de "400 status code (no body)" — sem estes padrões tudo caía em
+  // "outro" e o alerta de saúde não dizia que era o modelo. O 404 da NVIDIA
+  // vem como "Function '<id>': Not found for account", sem a palavra "model".
+  if (
+    /\b410\b|end of life|degraded function cannot be invoked|no jetstream ack|function[^\n]{0,120}not found for account|model[^\n]{0,80}not found|not found[^\n]{0,40}model/i.test(
+      message
+    )
+  ) {
     return 'modelo_indisponivel';
   }
   if (/timeout|timed out/i.test(message)) {
@@ -47,7 +57,7 @@ function classifyAiError(error) {
   if (/\bPNCP HTTP 403\b/i.test(message)) {
     return 'fonte_bloqueada';
   }
-  if (/api key|unauthorized|401|403/i.test(message)) {
+  if (/api key|api_key nao configurada|unauthorized|401|403/i.test(message)) {
     return 'credencial';
   }
   if (/network|fetch|connect|econn|enotfound|eai_again/i.test(message)) {
