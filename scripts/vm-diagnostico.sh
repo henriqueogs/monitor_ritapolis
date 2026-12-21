@@ -233,6 +233,23 @@ APP_LOG_FILTRO='
     if (!detalhe) return "sem_detalhe";
     return classificar ? classificar(typeof detalhe === "string" ? detalhe : JSON.stringify(detalhe)) : "indisponivel";
   };
+  // Assinatura segura do erro quando a categoria nao explica ("outro"): so
+  // status HTTP, codigo em caixa alta e nome da excecao — nunca o texto do
+  // erro, que pode trazer trecho de documento. Sem isso, 183 falhas em
+  // 20/12/2026 apareceram como um unico "outro" sem causa distinguivel.
+  const assinatura = (r) => {
+    const detalhe = r.erro ?? r.error;
+    const texto = typeof detalhe === "string" ? detalhe : JSON.stringify(detalhe || "");
+    const partes = [];
+    const http = texto.match(/\b([45]\d\d)\b/);
+    if (http) partes.push("http_" + http[1]);
+    const codigo = texto.match(/\b(E[A-Z]{3,}|[A-Z][A-Z0-9_]{4,})\b/);
+    if (codigo) partes.push("codigo_" + codigo[1].toLowerCase());
+    const nome = texto.match(/\b(SyntaxError|TypeError|RangeError|ReferenceError|AbortError)\b/);
+    if (nome) partes.push(nome[1].toLowerCase());
+    if (/status code \(no body\)/i.test(texto)) partes.push("sem_corpo");
+    return partes.length ? " :: " + partes.join("+") : "";
+  };
   const niveis = {}; const msgs = []; const etapas = [];
   // Fase do resumo IA (chunk, consolidacao, falha): so campos numericos e o id do documento.
   const numeros = (r) => Object.entries(r)
@@ -247,7 +264,10 @@ APP_LOG_FILTRO='
       etapas.push(r.timestamp.slice(11, 19) + " " + r.message.replace(/\s+/g, " ") + " " + numeros(r));
     }
     if ((r.level === "error" || r.level === "warn") && typeof r.message === "string") {
-      msgs.push(categoria(r) + " | " + r.message.replace(/\s+/g, " "));
+      const cat = categoria(r);
+      const kind = typeof r.kind === "string" ? " | " + r.kind : "";
+      const sig = cat === "outro" ? assinatura(r) : "";
+      msgs.push(cat + kind + " | " + r.message.replace(/\s+/g, " ") + sig);
     }
   }
   const resumo = Object.keys(niveis).sort().map((k) => k + "=" + niveis[k]).join(" ");

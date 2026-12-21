@@ -28,6 +28,16 @@ describe('classificar-erro-ia', () => {
       expect(classifyAiError('NVIDIA_API_KEY nao configurada no .env')).toBe('credencial');
     });
 
+    it('separa provedor fora do ar de resposta ilegível', () => {
+      expect(classifyAiError('503 status code (no body)')).toBe('provider_erro');
+      expect(classifyAiError('502 Bad Gateway')).toBe('provider_erro');
+      expect(classifyAiError('Internal Server Error')).toBe('provider_erro');
+      expect(classifyAiError('Unexpected token < in JSON at position 0')).toBe(
+        'resposta_invalida'
+      );
+      expect(classifyAiError('resposta vazia do modelo')).toBe('resposta_invalida');
+    });
+
     it('devolve sem_erro para vazio e outro para o desconhecido', () => {
       expect(classifyAiError('')).toBe('sem_erro');
       expect(classifyAiError('algo inesperado')).toBe('outro');

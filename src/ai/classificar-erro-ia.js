@@ -49,7 +49,7 @@ function classifyAiError(error) {
   if (/^\s*\[\s*\{[\s\S]*"code"\s*:[\s\S]*"path"\s*:/.test(message)) {
     return 'contrato_rejeitado';
   }
-  if (/contrato|zod|invalid|expected|required/i.test(message)) {
+  if (/contrato|zod|\binvalid\b|\bexpected\b|\brequired\b/i.test(message)) {
     return 'contrato_invalido';
   }
   // The public PNCP endpoint has no AI credential. Keep its access refusal
@@ -62,6 +62,25 @@ function classifyAiError(error) {
   }
   if (/network|fetch|connect|econn|enotfound|eai_again/i.test(message)) {
     return 'rede';
+  }
+  // 21/12/2026: depois da troca de modelo, as falhas restantes seguiam em
+  // "outro" e o diagnóstico não distinguia provedor fora do ar de resposta
+  // ilegível. 5xx do provedor (a SDK esconde o corpo: "503 status code
+  // (no body)") é transitório e pede espera; resposta que não parseia pede
+  // olhar o contrato/prompt, não a infraestrutura.
+  if (
+    /\b50[234]\b|bad gateway|service unavailable|gateway timeout|internal server error/i.test(
+      message
+    )
+  ) {
+    return 'provider_erro';
+  }
+  if (
+    /unexpected token|unexpected end of json|json.*parse|parse.*json|empty response|resposta vazia|no choices|choices.*empty/i.test(
+      message
+    )
+  ) {
+    return 'resposta_invalida';
   }
   if (/chunks/i.test(message)) {
     return 'limite_tamanho';
