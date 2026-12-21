@@ -146,6 +146,30 @@ secret), crie `ORACLE_DIAG_SSH_KEY` com o conteúdo da chave **privada**.
 `systemd-journal` (padrão no Ubuntu da Oracle). Sem isso, as contagens do
 systemd, do kernel e do Caddy saem zeradas.
 
+## Retomada de falhas do pipeline (workflow manual)
+
+`.github/workflows/vm-retomar-falhas.yml` retoma em lote as tarefas falhadas
+de uma categoria de erro (`modelo_indisponivel`, `provider_erro`,
+`contrato_rejeitado`, `revisao_fonte`), via `scripts/vm-retomar-falhas.sh` do
+checkout da VM, que valida categoria/modo/teto (máx. 50 por execução) e chama
+`scripts/recover-failed-jobs.js --retomar=<categoria>` com as travas de sempre
+(fonte validada, backup/guard, uma retomada por tarefa). O padrão do workflow
+é **prévia**; só muda a VM com "aplicar" marcado. A saída é só contagens e IDs.
+
+A chave é separada da do diagnóstico, porque esta escreve na fila.
+Instalação, uma vez:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C 'monitor-ritapolis-retomada' -f ~/.ssh/monitor-ritapolis-retomada
+PUB=$(cat ~/.ssh/monitor-ritapolis-retomada.pub)
+ssh -i ~/.ssh/monitor-ritapolis-oracle ubuntu@<IP-da-VM> \
+  "echo 'command=\"bash /opt/monitor-ritapolis/scripts/vm-retomar-falhas.sh\",restrict $PUB' >> ~/.ssh/authorized_keys"
+cat ~/.ssh/monitor-ritapolis-retomada
+```
+
+Crie o secret `ORACLE_RETOMADA_SSH_KEY` com a chave **privada**.
+`ORACLE_DEPLOY_HOST` é reaproveitado.
+
 ## Saúde do pipeline de IA
 
 `GET /api/saude/pipeline` (público: só contagens e categoria do erro) diz se a

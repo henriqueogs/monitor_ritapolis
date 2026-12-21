@@ -1,0 +1,57 @@
+name: VM retomar falhas
+
+# Retomada em lote de tarefas falhadas do pipeline por categoria de erro
+# (ex.: modelo_indisponivel depois que o provedor degradou e já voltou).
+# A chave ORACLE_RETOMADA_SSH_KEY só executa scripts/vm-retomar-falhas.sh do
+# checkout da VM (atualizado a cada deploy), que valida categoria/modo/teto
+# e chama scripts/recover-failed-jobs.js com as travas de sempre.
+# Padrão é prévia: nada muda na VM sem marcar "aplicar". Ver docs/DEPLOY.md.
+on:
+  workflow_dispatch:
+    inputs:
+      categoria:
+        description: 'Categoria do erro a retomar'
+        required: true
+        type: choice
+        options:
+          - modelo_indisponivel
+          - provider_erro
+          - contrato_rejeitado
+          - revisao_fonte
+      aplicar:
+        description: 'Aplicar a retomada (desmarcado = só prévia)'
+        required: false
+        type: boolean
+        default: false
+      max:
+        description: 'Máximo de tarefas retomadas nesta execução (1-50)'
+        required: false
+        default: '10'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-retomar-falhas
+  cancel-in-progress: false
+
+jobs:
+  retomar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Retomada via SSH (chave restrita, só roda scripts/vm-retomar-falhas.sh)
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/retomada_key
+          chmod 600 ~/.ssh/retomada_key
+          # A VM revalida categoria/modo/teto; aqui só se repassa (via env).
+          MODO=previa
+          if [ "$APLICAR" = "true" ]; then MODO=aplicar; fi
+          ssh -i ~/.ssh/retomada_key -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR "ubuntu@${SSH_HOST}" "${CATEGORIA} ${MODO} ${MAX}"
+        env:
+          SSH_KEY: ${{ secrets.ORACLE_RETOMADA_SSH_KEY }}
+          SSH_HOST: ${{ secrets.ORACLE_DEPLOY_HOST }}
+          CATEGORIA: ${{ inputs.categoria }}
+          APLICAR: ${{ inputs.aplicar }}
+          MAX: ${{ inputs.max }}
