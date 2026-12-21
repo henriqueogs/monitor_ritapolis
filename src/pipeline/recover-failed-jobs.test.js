@@ -239,10 +239,35 @@ describe('recoverable — limite do provedor (429)', () => {
     expect(q.meta(`manual_recovery:${resumo.id}`)).toMatchObject({ category: 'limite_provider' });
   });
 
-  it('não estende o 429 para outras etapas', () => {
-    const itens = failed({ kind: 'items', entity: '602', attempts: 1, error: '429 Too Many Requests' });
+  it('estende a falha transitória do provedor para as outras etapas de IA', () => {
+    // 19-20/12/2026: a função hospedada do modelo degradou e 94 tarefas de
+    // summary/items/integrated/anexo-summary falharam sem caminho de retomada.
+    const degradado = "400 Function id '948fe171': DEGRADED function cannot be invoked";
+    const casos = [
+      failed({ kind: 'items', entity: '602', attempts: 1, error: '429 Too Many Requests' }),
+      failed({ kind: 'summary', entity: '603', attempts: 1, error: degradado }),
+      failed({ kind: 'items', entity: '604', attempts: 1, error: degradado }),
+      failed({ kind: 'integrated', entity: '605', attempts: 1, error: degradado }),
+      failed({ kind: 'anexo-summary', entity: '606', attempts: 1, error: '503 status code (no body)' }),
+    ];
 
-    expect(recoverFailedJobs(db, options([itens.id])).blocked)
-      .toEqual([{ id: itens.id, reason: 'not_recoverable' }]);
+    const report = recoverFailedJobs(db, { ...options(casos.map(c => c.id)), apply: true });
+
+    expect(report.blocked).toEqual([]);
+    for (const caso of casos) {
+      expect(q.get(caso.id)).toMatchObject({ status: 'pending' });
+    }
+    expect(q.meta(`manual_recovery:${casos[1].id}`))
+      .toMatchObject({ category: 'modelo_indisponivel' });
+  });
+
+  it('lista candidatos de modelo indisponível para retomada em lote', () => {
+    const degradado = "400 Function id '948fe171': DEGRADED function cannot be invoked";
+    const a = failed({ kind: 'integrated', entity: '701', attempts: 1, error: degradado });
+    failed({ kind: 'items', entity: '702', attempts: 1, error: 'Request timed out.' });
+
+    const candidatos = listarCandidatos(db, { categoria: 'modelo_indisponivel' });
+
+    expect(candidatos).toEqual([{ id: a.id, kind: 'integrated', entity: '701', attempts: 1 }]);
   });
 });
