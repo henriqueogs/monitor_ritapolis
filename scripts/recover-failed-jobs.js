@@ -46,6 +46,9 @@ function validateInput(job) {
     const signature = crypto.createHash('sha256').update(doc.texto_completo || '').digest('hex');
     return signature === job.input_hash && job.version === `${config.aiContractVersion}:resume-1`;
   }
+  // A leitura integrada confere o input_hash na execução (tasks.js recusa
+  // dependência velha); aqui só a versão do contrato precisa ser a atual.
+  if (job.kind === 'integrated') { return job.version === '2.0'; }
   const cap = config.pipelineHistoricalItemsJobCapMs ?? require('../src/pipeline/queue').ITEMS_JOB_CAP_MS;
   const spent = db.prepare('SELECT COALESCE(SUM(duration_ms),0) ms FROM pipeline_runs WHERE job_id=?').get(job.id).ms;
   if (job.historical && spent >= cap) { return 'items_job_cap_exhausted'; }
