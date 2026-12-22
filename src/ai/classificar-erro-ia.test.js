@@ -32,6 +32,10 @@ describe('classificar-erro-ia', () => {
       expect(classifyAiError('503 status code (no body)')).toBe('provider_erro');
       expect(classifyAiError('502 Bad Gateway')).toBe('provider_erro');
       expect(classifyAiError('Internal Server Error')).toBe('provider_erro');
+      // 19-20/12/2026: a SDK escondeu o corpo do DEGRADED da NVIDIA atrás deste
+      // texto e 94 tarefas ficaram em "outro", fora de qualquer retomada.
+      expect(classifyAiError('400 status code (no body)')).toBe('provider_erro');
+      expect(classifyAiError('400 Bad Request: prompt invalido')).not.toBe('provider_erro');
       expect(classifyAiError('Unexpected token < in JSON at position 0')).toBe(
         'resposta_invalida'
       );

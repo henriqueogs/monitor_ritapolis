@@ -68,8 +68,12 @@ function classifyAiError(error) {
   // ilegível. 5xx do provedor (a SDK esconde o corpo: "503 status code
   // (no body)") é transitório e pede espera; resposta que não parseia pede
   // olhar o contrato/prompt, não a infraestrutura.
+  // "400 status code (no body)": a NVIDIA respondeu 400 sem explicar o motivo.
+  // Foi assim que o DEGRADED de 19-20/12/2026 chegou (a SDK esconde o corpo) e
+  // 94 tarefas ficaram em "outro", sem retomada. Um 400 com texto continua
+  // fora daqui; a trava de uma retomada por tarefa limita um 400 legítimo.
   if (
-    /\b50[234]\b|bad gateway|service unavailable|gateway timeout|internal server error/i.test(
+    /\b50[234]\b|bad gateway|service unavailable|gateway timeout|internal server error|\b400 status code \(no body\)/i.test(
       message
     )
   ) {

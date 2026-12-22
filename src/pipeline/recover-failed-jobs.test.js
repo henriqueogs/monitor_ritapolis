@@ -261,6 +261,17 @@ describe('recoverable — limite do provedor (429)', () => {
       .toMatchObject({ category: 'modelo_indisponivel' });
   });
 
+  it('lista 400 sem corpo do provedor como provider_erro retomável', () => {
+    // A SDK esconde o corpo do DEGRADED da NVIDIA: as 94 falhas de 19-20/12/2026
+    // chegaram assim e não entravam em nenhuma categoria do workflow de retomada.
+    const semCorpo = failed({ kind: 'anexo-summary', entity: '801', attempts: 1,
+      error: '400 status code (no body)' });
+
+    const candidatos = listarCandidatos(db, { categoria: 'provider_erro' });
+
+    expect(candidatos).toEqual([{ id: semCorpo.id, kind: 'anexo-summary', entity: '801', attempts: 1 }]);
+  });
+
   it('lista candidatos de modelo indisponível para retomada em lote', () => {
     const degradado = "400 Function id '948fe171': DEGRADED function cannot be invoked";
     const a = failed({ kind: 'integrated', entity: '701', attempts: 1, error: degradado });
