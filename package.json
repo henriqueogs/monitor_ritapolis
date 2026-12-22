@@ -142,6 +142,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@babel/plugin-transform-export-namespace-from": "^7.29.17",
+    "@babel/plugin-transform-modules-commonjs": "^7.29.17",
     "@playwright/test": "^1.61.0",
     "concurrently": "^9.1.2",
     "eslint": "^8.57.1",
