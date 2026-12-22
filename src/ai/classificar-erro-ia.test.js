@@ -26,6 +26,9 @@ describe('classificar-erro-ia', () => {
         classifyAiError("404 Function 'f2a67874': Not found for account 'abc'")
       ).toBe('modelo_indisponivel');
       expect(classifyAiError('NVIDIA_API_KEY nao configurada no .env')).toBe('credencial');
+      // A SDK esconde o corpo do DEGRADED: foi assim em 179 falhas de 20/12.
+      expect(classifyAiError('400 status code (no body)')).toBe('modelo_indisponivel');
+      expect(classifyAiError("400 invalid request: prompt too long")).not.toBe('modelo_indisponivel');
     });
 
     it('separa provedor fora do ar de resposta ilegível', () => {
