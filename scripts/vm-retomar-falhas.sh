@@ -29,7 +29,7 @@ MODO="${ARGS[1]}"
 MAX="${ARGS[2]}"
 
 case "$CATEGORIA" in
-  modelo_indisponivel|provider_erro|contrato_rejeitado|revisao_fonte) ;;
+  modelo_indisponivel|modelo_indisponivel_legado|provider_erro|contrato_rejeitado|revisao_fonte) ;;
   *) falhar 'categoria invalida' ;;
 esac
 case "$MODO" in

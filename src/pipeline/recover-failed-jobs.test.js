@@ -270,4 +270,33 @@ describe('recoverable — limite do provedor (429)', () => {
 
     expect(candidatos).toEqual([{ id: a.id, kind: 'integrated', entity: '701', attempts: 1 }]);
   });
+
+  it('alcança a falha legada da degradação gravada como 400 sem corpo, só antes do corte', () => {
+    // 22/12/2026: a prévia de modelo_indisponivel deu zero porque as falhas de
+    // 19-20/12 ficaram gravadas como "400 status code (no body)" ("outro").
+    const legada = failed({ kind: 'summary', entity: '801', attempts: 1,
+      error: '400 status code (no body)' });
+    const recente = failed({ kind: 'summary', entity: '802', attempts: 1,
+      error: '400 status code (no body)' });
+    const outroGenerico = failed({ kind: 'summary', entity: '803', attempts: 1,
+      error: 'algo inesperado aconteceu' });
+    const setFinished = db.prepare('UPDATE pipeline_jobs SET finished_at=? WHERE id=?');
+    setFinished.run('2026-12-20T04:21:00.000Z', legada.id);
+    setFinished.run('2026-12-22T10:00:00.000Z', recente.id);
+    setFinished.run('2026-12-20T04:21:00.000Z', outroGenerico.id);
+
+    const candidatos = listarCandidatos(db, { categoria: 'modelo_indisponivel_legado' });
+
+    expect(candidatos).toEqual([{ id: legada.id, kind: 'summary', entity: '801', attempts: 1 }]);
+    const relatorio = retomarCategoria(db, {
+      categoria: 'modelo_indisponivel_legado', reason, apply: true, max: 10,
+      validateInput: () => true, assertSafety: () => {}, now,
+    });
+    expect(relatorio).toMatchObject({ retomados: 1, ids: [legada.id] });
+    expect(q.get(legada.id)).toMatchObject({ status: 'pending' });
+    expect(q.meta(`manual_recovery:${legada.id}`))
+      .toMatchObject({ category: 'modelo_indisponivel_legado' });
+    expect(q.get(recente.id)).toMatchObject({ status: 'failed' });
+    expect(q.get(outroGenerico.id)).toMatchObject({ status: 'failed' });
+  });
 });

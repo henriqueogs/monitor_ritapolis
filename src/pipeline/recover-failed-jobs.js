@@ -5,6 +5,15 @@ const { classifyAiError } = require('../ai/classificar-erro-ia');
 const CATEGORIA_CONTRATO_REJEITADO = 'contrato_rejeitado';
 const CATEGORIA_LIMITE_PROVIDER = 'limite_provider';
 const CATEGORIA_MODELO_INDISPONIVEL = 'modelo_indisponivel';
+// Degradação da função hospedada em 19-20/12/2026: a SDK escondeu o corpo do
+// HTTP 400 ("DEGRADED function cannot be invoked") atrás de "400 status code
+// (no body)", então essas falhas antigas classificam como "outro" e a retomada
+// por modelo_indisponivel não as alcança (prévia de 22/12/2026: zero
+// candidatas). A categoria legada casa só essa assinatura exata e só falhas
+// terminadas antes de 21/12/2026 — "outro" genérico continua fora da retomada
+// em lote, e um 400 sem corpo futuro não entra por esta porta.
+const CATEGORIA_MODELO_INDISPONIVEL_LEGADO = 'modelo_indisponivel_legado';
+const LEGADO_ANTES_DE = '2026-12-21T00:00:00.000Z';
 const CATEGORIA_PROVIDER_ERRO = 'provider_erro';
 // Categorias que `listarCandidatos` aceita: só as que `recoverable` retoma por categoria.
 const CATEGORIA_REVISAO_FONTE = 'revisao_fonte';
@@ -13,8 +22,17 @@ const CATEGORIAS_LISTAVEIS = new Set([
   CATEGORIA_CONTRATO_REJEITADO,
   CATEGORIA_REVISAO_FONTE,
   CATEGORIA_MODELO_INDISPONIVEL,
+  CATEGORIA_MODELO_INDISPONIVEL_LEGADO,
   CATEGORIA_PROVIDER_ERRO,
 ]);
+
+function categoriaDoJob(job) {
+  if (/^400 status code \(no body\)$/i.test(String(job.error || '').trim()) &&
+      job.finished_at && job.finished_at < LEGADO_ANTES_DE) {
+    return CATEGORIA_MODELO_INDISPONIVEL_LEGADO;
+  }
+  return classifyAiError(job.error);
+}
 // anexo-summary usa o documento como entity: o "mesmo job" é o do mesmo anexo, não o do documento.
 const MESMO_ALVO = `(newer.kind <> 'anexo-summary'
   OR json_extract(newer.payload,'$.anexoId') = json_extract(p.payload,'$.anexoId'))`;
@@ -30,13 +48,14 @@ function recoverable(job) {
   }
   // Backup morto pelo teto de execução (antes de 27/11 eram 10 min) ou por restart: mesma cópia.
   if (job.kind === 'backup') { return /^(timeout|worker_interrupted)/.test(job.error || ''); }
-  const categoria = classifyAiError(job.error);
+  const categoria = categoriaDoJob(job);
   const timeout = categoria === 'timeout';
   // Falha transitória do provedor: a fonte não mudou, só o modelo/cota caiu.
   // 429 (resumo 66440, 03/12/2026); função hospedada degradada da NVIDIA em
   // 19-20/12/2026 derrubou 94 tarefas que não eram retomáveis por esta regra.
   const transitoria = timeout || categoria === CATEGORIA_LIMITE_PROVIDER ||
-    categoria === CATEGORIA_MODELO_INDISPONIVEL || categoria === CATEGORIA_PROVIDER_ERRO;
+    categoria === CATEGORIA_MODELO_INDISPONIVEL ||
+    categoria === CATEGORIA_MODELO_INDISPONIVEL_LEGADO || categoria === CATEGORIA_PROVIDER_ERRO;
   if (job.kind === 'items') { return transitoria || categoria === CATEGORIA_CONTRATO_REJEITADO; }
   // Gate de OCR corrigido (linha de assinatura não é lixo): o mesmo texto pode ser reavaliado.
   if (job.kind === 'anexo-summary') { return transitoria || job.error === ERRO_GATE_OCR; }
@@ -51,14 +70,14 @@ function listarCandidatos(db, { categoria, limite = LIMITE_LISTAGEM_PADRAO } = {
   if (!CATEGORIAS_LISTAVEIS.has(categoria)) {
     throw new Error(`Listagem aceita só a categoria ${[...CATEGORIAS_LISTAVEIS].join(', ')}`);
   }
-  const rows = db.prepare(`SELECT id, kind, entity, attempts, error FROM pipeline_jobs p
+  const rows = db.prepare(`SELECT id, kind, entity, attempts, error, finished_at FROM pipeline_jobs p
     WHERE status = 'failed' AND NOT EXISTS (
       SELECT 1 FROM pipeline_jobs newer WHERE newer.kind = p.kind AND newer.entity = p.entity
         AND newer.id > p.id AND newer.status IN ('pending','running','ok','failed') AND ${MESMO_ALVO})
       AND NOT EXISTS (SELECT 1 FROM pipeline_meta m WHERE m.key = 'manual_recovery:' || p.id)
     ORDER BY id DESC`).all();
   return rows
-    .filter(job => classifyAiError(job.error) === categoria && recoverable(job))
+    .filter(job => categoriaDoJob(job) === categoria && recoverable(job))
     .slice(0, limite)
     .map(({ id, kind, entity, attempts }) => ({ id, kind, entity, attempts }));
 }
@@ -82,7 +101,7 @@ function blockedReason(db, job, { allowExhausted, validateInput }) {
 
 function resumeJob(db, job, { now, reason }) {
   const audit = { at: now.toISOString(), reason, attempts: job.attempts,
-    category: classifyAiError(job.error),
+    category: categoriaDoJob(job),
     error_hash: crypto.createHash('sha256').update(job.error || '').digest('hex') };
   db.prepare('INSERT INTO pipeline_meta(key,value) VALUES (?,?)')
     .run(`manual_recovery:${job.id}`, JSON.stringify(audit));

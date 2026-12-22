@@ -29,6 +29,14 @@ describe('vm-retomar-falhas.sh', () => {
     expect(r.stdout).not.toContain('--apply');
   });
 
+  it('aceita a categoria legada da degradação de 19-20/12/2026', () => {
+    const r = runRetomar('modelo_indisponivel_legado previa 10');
+
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('--retomar=modelo_indisponivel_legado');
+    expect(r.stdout).not.toContain('--apply');
+  });
+
   it('aplicar repassa --apply', () => {
     const r = runRetomar('provider_erro aplicar 50');
 

@@ -149,12 +149,17 @@ systemd, do kernel e do Caddy saem zeradas.
 ## Retomada de falhas do pipeline (workflow manual)
 
 `.github/workflows/vm-retomar-falhas.yml` retoma em lote as tarefas falhadas
-de uma categoria de erro (`modelo_indisponivel`, `provider_erro`,
-`contrato_rejeitado`, `revisao_fonte`), via `scripts/vm-retomar-falhas.sh` do
+de uma categoria de erro (`modelo_indisponivel`, `modelo_indisponivel_legado`,
+`provider_erro`, `contrato_rejeitado`, `revisao_fonte`), via
+`scripts/vm-retomar-falhas.sh` do
 checkout da VM, que valida categoria/modo/teto (máx. 50 por execução) e chama
 `scripts/recover-failed-jobs.js --retomar=<categoria>` com as travas de sempre
 (fonte validada, backup/guard, uma retomada por tarefa). O padrão do workflow
 é **prévia**; só muda a VM com "aplicar" marcado. A saída é só contagens e IDs.
+`modelo_indisponivel_legado` é só para as falhas da degradação de
+19-20/12/2026 gravadas como `400 status code (no body)` (a SDK escondeu o
+corpo do erro): casa essa assinatura exata, só em falhas terminadas antes de
+21/12/2026. Rode a prévia dela antes de aplicar.
 
 A chave é separada da do diagnóstico, porque esta escreve na fila.
 Instalação, uma vez:
