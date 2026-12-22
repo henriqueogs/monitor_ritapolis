@@ -15,6 +15,7 @@ on:
         type: choice
         options:
           - modelo_indisponivel
+          - modelo_indisponivel_legado
           - provider_erro
           - contrato_rejeitado
           - revisao_fonte
