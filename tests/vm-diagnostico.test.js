@@ -91,7 +91,7 @@ function runDiag(
     '{"level":"error","message":"falha em GET /api/credores/pf-ana-lima de [2804:14c::1]:443 Basic dXNlcjpzZW5oYQ== chave a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8123456a1b2c3d4e5f6a7b8c9d0e1f2","meta":{"message":"meta aninhado nao sai"},"timestamp":"2026-10-18T11:46:00.000Z"}',
     '{"level":"warn","message":"Chunk de resumo IA falhou; reprocessando em subchunks menores","erro":"Request timed out after 120000ms em 10.0.0.9","timestamp":"2026-10-18T11:47:00.000Z"}',
     '{"level":"warn","message":"Pipeline: tarefa falhou","id":42,"kind":"summary","error":"429 Too Many Requests key nvapi-Zz9","timestamp":"2026-10-18T11:48:00.000Z"}',
-    '{"level":"warn","message":"Pipeline: tarefa falhou","id":43,"kind":"items","error":"400 status code (no body)","timestamp":"2026-10-18T11:48:30.000Z"}',
+    '{"level":"warn","message":"Pipeline: tarefa falhou","id":43,"kind":"items","error":"422 status code (no body)","timestamp":"2026-10-18T11:48:30.000Z"}',
     '{"level":"info","message":"Documento sera resumido em chunks","caracteres":184321,"chunks":31,"timestamp":"2026-10-18T11:41:00.000Z"}',
     '{"level":"info","message":"Payload de consolidacao preparado","chunks":31,"caracteresPayload":52000,"timestamp":"2026-10-18T11:42:00.000Z"}',
     '{"level":"error","message":"Falha ao resumir documento com IA","documentoId":2544,"erro":"Request timed out em 10.0.0.7","timestamp":"2026-10-18T11:43:00.000Z"}',
@@ -177,7 +177,7 @@ describe('vm-diagnostico.sh', () => {
     expect(r.stdout).toMatch(/1 timeout \| Chunk de resumo IA falhou/);
     expect(r.stdout).toMatch(/1 limite_provider \| summary \| Pipeline: tarefa falhou/);
     // Categoria "outro" ganha assinatura segura (status + sem corpo), sem o texto.
-    expect(r.stdout).toMatch(/1 outro \| items \| Pipeline: tarefa falhou :: http_400\+sem_corpo/);
+    expect(r.stdout).toMatch(/1 outro \| items \| Pipeline: tarefa falhou :: http_422\+sem_corpo/);
     expect(r.stdout).toMatch(/1 sem_detalhe \| API key \[segredo\]/);
     expect(r.stdout).not.toMatch(/timed out after|Too Many Requests|10\.0\.0\.9|nvapi-Zz9/);
   });
