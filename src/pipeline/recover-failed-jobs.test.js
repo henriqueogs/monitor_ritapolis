@@ -299,4 +299,43 @@ describe('recoverable — limite do provedor (429)', () => {
     expect(q.get(recente.id)).toMatchObject({ status: 'failed' });
     expect(q.get(outroGenerico.id)).toMatchObject({ status: 'failed' });
   });
+  it('libera uma segunda retomada legada para quem foi retomado durante a própria degradação', () => {
+    // 30/12/2026: 88 das 89 falhas "outro" tinham sido retomadas em 20/12, ainda com o
+    // modelo degradado, e falharam de novo com o mesmo 400 sem corpo. A retomada única
+    // foi gasta contra o provedor fora do ar, sem chance real de gerar o conteúdo.
+    const gasta = failed({ kind: 'anexo-summary', entity: '901', attempts: 2,
+      error: '400 status code (no body)' });
+    const depoisDoCorte = failed({ kind: 'anexo-summary', entity: '902', attempts: 2,
+      error: '400 status code (no body)' });
+    db.prepare('UPDATE pipeline_jobs SET finished_at=? WHERE id IN (?,?)')
+      .run('2026-12-20T04:21:00.000Z', gasta.id, depoisDoCorte.id);
+    const meta = db.prepare('INSERT INTO pipeline_meta(key,value) VALUES (?,?)');
+    meta.run(`manual_recovery:${gasta.id}`, JSON.stringify({ at: '2026-12-20T03:00:00.000Z' }));
+    meta.run(`manual_recovery:${depoisDoCorte.id}`, JSON.stringify({ at: '2026-12-22T21:30:00.000Z' }));
+    const opcoes = { categoria: 'modelo_indisponivel_legado', reason, apply: true, max: 10,
+      validateInput: () => true, assertSafety: () => {}, now };
+
+    const candidatos = listarCandidatos(db, { categoria: 'modelo_indisponivel_legado' });
+    const relatorio = retomarCategoria(db, opcoes);
+
+    expect(candidatos.map(c => c.id)).toEqual([gasta.id]);
+    expect(relatorio).toMatchObject({ retomados: 1, ids: [gasta.id] });
+    expect(q.get(gasta.id)).toMatchObject({ status: 'pending', attempts: 2 });
+    expect(q.meta(`manual_recovery_legado:${gasta.id}`))
+      .toMatchObject({ category: 'modelo_indisponivel_legado' });
+    expect(q.get(depoisDoCorte.id)).toMatchObject({ status: 'failed' });
+  });
+
+  it('não dá uma terceira chance depois da segunda retomada legada', () => {
+    const job = failed({ kind: 'items', entity: '903', attempts: 2, error: '400 status code (no body)' });
+    db.prepare('UPDATE pipeline_jobs SET finished_at=? WHERE id=?').run('2026-12-20T04:21:00.000Z', job.id);
+    const meta = db.prepare('INSERT INTO pipeline_meta(key,value) VALUES (?,?)');
+    meta.run(`manual_recovery:${job.id}`, JSON.stringify({ at: '2026-12-20T03:00:00.000Z' }));
+    meta.run(`manual_recovery_legado:${job.id}`, JSON.stringify({ at: '2026-12-30T13:00:00.000Z' }));
+
+    const report = recoverFailedJobs(db, { ...options([job.id]), apply: true });
+
+    expect(listarCandidatos(db, { categoria: 'modelo_indisponivel_legado' })).toEqual([]);
+    expect(report.blocked).toEqual([{ id: job.id, reason: 'already_recovered' }]);
+  });
 });
