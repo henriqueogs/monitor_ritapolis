@@ -159,7 +159,10 @@ checkout da VM, que valida categoria/modo/teto (máx. 50 por execução) e chama
 `modelo_indisponivel_legado` é só para as falhas da degradação de
 19-20/12/2026 gravadas como `400 status code (no body)` (a SDK escondeu o
 corpo do erro): casa essa assinatura exata, só em falhas terminadas antes de
-21/12/2026. Rode a prévia dela antes de aplicar.
+21/12/2026. Rode a prévia dela antes de aplicar. Quem foi retomado ainda
+durante a degradação (retomada anterior a 21/12) e falhou de novo do mesmo
+jeito ganha uma segunda retomada nesta categoria, registrada em
+`manual_recovery_legado:<id>`; depois dela, nenhuma outra.
 
 A chave é separada da do diagnóstico, porque esta escreve na fila.
 Instalação, uma vez:

@@ -74,19 +74,35 @@ function listarCandidatos(db, { categoria, limite = LIMITE_LISTAGEM_PADRAO } = {
     WHERE status = 'failed' AND NOT EXISTS (
       SELECT 1 FROM pipeline_jobs newer WHERE newer.kind = p.kind AND newer.entity = p.entity
         AND newer.id > p.id AND newer.status IN ('pending','running','ok','failed') AND ${MESMO_ALVO})
-      AND NOT EXISTS (SELECT 1 FROM pipeline_meta m WHERE m.key = 'manual_recovery:' || p.id)
     ORDER BY id DESC`).all();
   return rows
-    .filter(job => categoriaDoJob(job) === categoria && recoverable(job))
+    .filter(job => categoriaDoJob(job) === categoria && recoverable(job) && !retomadaUsada(db, job))
     .slice(0, limite)
     .map(({ id, kind, entity, attempts }) => ({ id, kind, entity, attempts }));
 }
 
+const CHAVE_RETOMADA = 'manual_recovery:';
+const CHAVE_RETOMADA_LEGADO = 'manual_recovery_legado:';
+
+function lerRetomada(db, prefixo, id) {
+  const row = db.prepare('SELECT value FROM pipeline_meta WHERE key=?').get(`${prefixo}${id}`);
+  return row ? JSON.parse(row.value) || {} : null;
+}
+
+// Uma retomada por tarefa. Exceção única: a falha legada cuja retomada aconteceu antes do
+// corte, ainda com o modelo degradado (88 tarefas em 20/12/2026), ganha uma segunda,
+// registrada à parte. Depois dela, nenhuma outra.
+function retomadaUsada(db, job) {
+  const primeira = lerRetomada(db, CHAVE_RETOMADA, job.id);
+  if (!primeira) { return false; }
+  if (lerRetomada(db, CHAVE_RETOMADA_LEGADO, job.id)) { return true; }
+  const gastaNaDegradacao = typeof primeira.at === 'string' && primeira.at < LEGADO_ANTES_DE;
+  return !(gastaNaDegradacao && categoriaDoJob(job) === CATEGORIA_MODELO_INDISPONIVEL_LEGADO);
+}
+
 function blockedReason(db, job, { allowExhausted, validateInput }) {
   if (!job || job.status !== 'failed') { return 'not_failed'; }
-  if (db.prepare('SELECT 1 FROM pipeline_meta WHERE key=?').get(`manual_recovery:${job.id}`)) {
-    return 'already_recovered';
-  }
+  if (retomadaUsada(db, job)) { return 'already_recovered'; }
   if (db.prepare(`SELECT 1 FROM pipeline_jobs p JOIN pipeline_jobs newer
     ON newer.kind = p.kind AND newer.entity = p.entity AND newer.id > p.id
     WHERE p.id = ? AND newer.status IN ('pending','running','ok','failed') AND ${MESMO_ALVO}
@@ -103,8 +119,9 @@ function resumeJob(db, job, { now, reason }) {
   const audit = { at: now.toISOString(), reason, attempts: job.attempts,
     category: categoriaDoJob(job),
     error_hash: crypto.createHash('sha256').update(job.error || '').digest('hex') };
+  const primeira = !lerRetomada(db, CHAVE_RETOMADA, job.id);
   db.prepare('INSERT INTO pipeline_meta(key,value) VALUES (?,?)')
-    .run(`manual_recovery:${job.id}`, JSON.stringify(audit));
+    .run(`${primeira ? CHAVE_RETOMADA : CHAVE_RETOMADA_LEGADO}${job.id}`, JSON.stringify(audit));
   // No reset of attempts or budget, no new identity, and no checkpoint deletion.
   db.prepare(`UPDATE pipeline_jobs SET status='pending',error=NULL,available_at=?,lease_until=NULL
     WHERE id=? AND status='failed'`).run(now.toISOString(), job.id);
