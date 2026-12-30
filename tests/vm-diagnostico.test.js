@@ -27,6 +27,24 @@ getconf() { if [[ "$1" == CLK_TCK ]]; then echo 100; else command getconf "$@"; 
 `;
 
 const CLASSIFICADOR = path.resolve(__dirname, '../src/ai/classificar-erro-ia.js');
+const RESUMO_FALHAS = path.resolve(__dirname, '../src/pipeline/falhas-outro-resumo.js');
+
+// Banco SQLite real com a fila do pipeline: uma falha "outro" atual e uma que cita documento.
+function criarBancoComFalhas(arquivo) {
+  const { DatabaseSync } = require('node:sqlite');
+  const { createQueue } = require('../src/pipeline/queue');
+  const db = new DatabaseSync(arquivo);
+  const q = createQueue(db);
+  const agora = new Date('2026-12-20T10:00:00Z');
+  const erros = ['400 status code (no body)', 'Falha no anexo de Fulano CPF 123.456.789-09'];
+  erros.forEach((erro, i) => {
+    const job = q.enqueue({ kind: 'anexo-summary', entity: String(i + 1), hash: `h${i}`, version: '1',
+      payload: {} }, agora);
+    db.prepare("UPDATE pipeline_jobs SET status='failed',error=?,finished_at=? WHERE id=?")
+      .run(erro, '2026-12-20T10:00:00.000Z', job.id);
+  });
+  db.close();
+}
 
 // /proc falso: steal = 10% do total desde o boot; contadores TCP e de interface conhecidos.
 function criarProcFalso(temp) {
@@ -71,7 +89,12 @@ function criarProcFalso(temp) {
 
 function runDiag(
   originalCommand,
-  { marker = 'lockhash-atual', deployScript = 'x deploy-lock-hash y', comClassificador = true } = {}
+  {
+    marker = 'lockhash-atual',
+    deployScript = 'x deploy-lock-hash y',
+    comClassificador = true,
+    comBanco = false,
+  } = {}
 ) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ritapolis-diag-test-'));
   const app = path.join(temp, 'app');
@@ -100,7 +123,13 @@ function runDiag(
   // Disco: banco, cópia confirmada e uma sobra pending de backup interrompido.
   const snaps = path.join(app, 'data', 'snapshots-v1');
   fs.mkdirSync(snaps, { recursive: true });
-  fs.writeFileSync(path.join(app, 'data', 'ritapolis.db'), Buffer.alloc(3 * 1048576));
+  if (comBanco) {
+    fs.mkdirSync(path.join(app, 'src', 'pipeline'), { recursive: true });
+    fs.copyFileSync(RESUMO_FALHAS, path.join(app, 'src', 'pipeline', 'falhas-outro-resumo.js'));
+    criarBancoComFalhas(path.join(app, 'data', 'ritapolis.db'));
+  } else {
+    fs.writeFileSync(path.join(app, 'data', 'ritapolis.db'), Buffer.alloc(3 * 1048576));
+  }
   fs.writeFileSync(path.join(snaps, `${'a'.repeat(64)}.db`), Buffer.alloc(3 * 1048576));
   fs.writeFileSync(path.join(snaps, 'pending-0f8e2c1a-1b2c-4d3e-8f90-123456789abc.db'), Buffer.alloc(3 * 1048576));
   const proc = criarProcFalso(temp);
@@ -180,6 +209,23 @@ describe('vm-diagnostico.sh', () => {
     expect(r.stdout).toMatch(/1 outro \| items \| Pipeline: tarefa falhou :: http_400\+sem_corpo/);
     expect(r.stdout).toMatch(/1 sem_detalhe \| API key \[segredo\]/);
     expect(r.stdout).not.toMatch(/timed out after|Too Many Requests|10\.0\.0\.9|nvapi-Zz9/);
+  });
+
+  it('resume as falhas "outro" atuais do banco só por etapa, assinatura e dia', () => {
+    const r = runDiag('2026-10-18T11:40 2026-10-18T11:50', { comBanco: true });
+    const secao = r.stdout.split('== falhas_outro_atuais')[1] || '';
+
+    expect(r.status).toBe(0);
+    expect(secao).toContain('1 anexo-summary | http_400+sem_corpo+texto_exato | 2026-12-20 | ja_retomada=0');
+    expect(secao).toContain('1 anexo-summary | sem_assinatura | 2026-12-20 | ja_retomada=0');
+    expect(secao).not.toMatch(/Fulano|123\.456\.789-09|no body/);
+  });
+
+  it('sem banco legível, informa o resumo de falhas como indisponível', () => {
+    const r = runDiag('2026-10-18T11:40 2026-10-18T11:50');
+
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('falhas_outro_atuais: indisponivel');
   });
 
   it('sem o classificador instalado, informa a categoria como indisponível', () => {

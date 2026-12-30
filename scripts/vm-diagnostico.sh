@@ -282,5 +282,25 @@ printf '%s\n' "$saida_app" | grep $'^MSG\t' | cut -f2- | top_mensagens
 echo '== resumo_ia (ultimas etapas na janela)'
 printf '%s\n' "$saida_app" | grep $'^RES\t' | cut -f2- | sanear || true
 
+# ── Falhas "outro" atuais na fila (banco em modo somente leitura) ─────────────
+# Só etapa, assinatura segura, dia e contagem (src/pipeline/falhas-outro-resumo.js);
+# o texto do erro nunca sai. Diz se a falha é o 400 sem corpo exato que a retomada
+# modelo_indisponivel_legado exige, sem precisar do banco da VM em mãos.
+echo '== falhas_outro_atuais'
+FALHAS_FILTRO='
+  const [dbPath, appDir] = process.argv.slice(1);
+  const { DatabaseSync } = require("node:sqlite");
+  const { resumirFalhasOutro } = require(appDir + "/src/pipeline/falhas-outro-resumo.js");
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  const linhas = resumirFalhasOutro(db);
+  db.close();
+  console.log("falhas_outro_atuais: " + linhas.reduce((t, l) => t + l.total, 0));
+  for (const l of linhas) {
+    console.log(l.total + " " + l.kind + " | " + l.assinatura + " | " + l.dia + " | ja_retomada=" + l.ja_retomada);
+  }
+'
+node -e "$FALHAS_FILTRO" "$DATA_DIR/ritapolis.db" "$APP_DIR" 2>/dev/null ||
+  echo 'falhas_outro_atuais: indisponivel'
+
 # Seções sem ocorrência (grep sem match) não são falha do diagnóstico.
 exit 0
