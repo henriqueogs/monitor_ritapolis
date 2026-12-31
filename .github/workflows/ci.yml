@@ -25,7 +25,9 @@ jobs:
       - run: npm ci
       # high+: sprintf-js (moderate, DoS por format string; so via mammoth/argparse,
       # sem entrada externa) so some com downgrade breaking do mammoth.
-      - run: npm audit --omit=dev --audit-level=high
+      # Exceções com data de revisão em audit-excecoes.json (hoje: domutils via cheerio,
+      # sem correção compatível). Vencida a data, o alerta volta a bloquear.
+      - run: node scripts/audit-com-excecoes.js
       - run: npm run setup-db
       - run: npm test -- --runInBand
       - run: npm run lint -- --max-warnings=3
