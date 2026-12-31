@@ -25,8 +25,9 @@ module.exports = {
   },
   // ESM-only packages (p-limit v7, yocto-queue) precisam de transform:
   // arquivos que importam p-limit devem mockar: jest.mock('p-limit', () => (n) => (fn) => fn())
-  // parse5 8.x (override por GHSA-wp8c-jm64-5g84) e seu entities 9.x são
-  // ESM puros, sem build CJS: transformar só esses dois para CommonJS.
+  // parse5 8.x (override por GHSA-wp8c-jm64-5g84), seus adapters
+  // parse5-htmlparser2-tree-adapter/parse5-parser-stream 8.x (PR 307) e entities 9.x são
+  // ESM puros, sem build CJS: transformar só esses para CommonJS.
   // O restante de node_modules continua sem transform.
   transform: {
     '^.+\\.js$': [
@@ -39,6 +40,6 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: ['/node_modules/(?!(parse5|entities)/)'],
+  transformIgnorePatterns: ['/node_modules/(?!(parse5|parse5-[a-z0-9-]+|entities|domhandler|domelementtype)/)'],
   testPathIgnorePatterns: ['/node_modules/', '/frontend/'],
 };
