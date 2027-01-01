@@ -1,0 +1,14 @@
+[
+  {
+    "ghsa": "GHSA-42h4-gpjh-8xhf",
+    "pacote": "domutils (via cheerio)",
+    "motivo": "Sem correção compatível: domutils 4 e htmlparser2 12 são ESM com API nova e quebram o cheerio 1.2 (testado em 30/12/2026). Coletores só leem o portal oficial.",
+    "revisar_ate": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-67qx-9g9r-35qr",
+    "pacote": "domutils (via cheerio)",
+    "motivo": "Mesmo caso do GHSA-42h4-gpjh-8xhf. getFeed() nem é usado pelos coletores.",
+    "revisar_ate": "2027-01-31"
+  }
+]
