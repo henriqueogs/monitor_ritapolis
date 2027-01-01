@@ -32,7 +32,7 @@ function classifyAiError(error) {
   // "outro" e o alerta de saúde não dizia que era o modelo. O 404 da NVIDIA
   // vem como "Function '<id>': Not found for account", sem a palavra "model".
   if (
-    /\b410\b|end of life|degraded function cannot be invoked|no jetstream ack|function[^\n]{0,120}not found for account|model[^\n]{0,80}not found|not found[^\n]{0,40}model/i.test(
+    /\b410\b|end of life|degraded function cannot be invoked|400 status code \(no body\)|no jetstream ack|function[^\n]{0,120}not found for account|model[^\n]{0,80}not found|not found[^\n]{0,40}model/i.test(
       message
     )
   ) {
